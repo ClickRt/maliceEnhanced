@@ -1,0 +1,60 @@
+{
+  "conditions": [{ "type": "forge:mod_loaded", "modid": "goety" }],
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "craftType": "soul_ritual",
+  "activation_item": {
+    "type": "forge:partial_nbt",
+    "item": "minecraft:nether_star",
+    "nbt": "{\"malice_enhanced:undefined_wither\": 1b}"
+  },
+  "soulCost": 5000,
+  "duration": 20,
+  "entity_to_sacrifice": {
+    "tag": "malice_enhanced:soul_ritual_sacrifice",
+    "display_name": "entity.goety.apostle"
+  },
+  "ingredients": [
+    {
+      "item": "minecraft:wooden_pickaxe"
+    },
+    {
+      "item": "minecraft:stone_pickaxe"
+    },
+    {
+      "item": "minecraft:golden_pickaxe"
+    },
+    {
+      "item": "minecraft:iron_pickaxe"
+    },
+    {
+      "item": "minecraft:diamond_pickaxe"
+    },
+    {
+      "item": "minecraft:netherite_pickaxe"
+    },
+    {
+      "item": "goety:undeath_potion"
+    },
+    {
+      "item": "goety:ring_of_want"
+    },
+    {
+      "type": "forge:partial_nbt",
+      "item": "minecraft:enchanted_book",
+      "nbt": "{StoredEnchantments:[{id:\"malice_enhanced:pure_malice\",lvl:5s}]}"
+    },
+    {
+      "item": "goety:ectoplasm"
+    },
+    {
+      "item": "minecraft:totem_of_undying"
+    },
+    {
+      "item": "goety:forbidden_scroll"
+    }
+  ],
+  "result": {
+    "item": "malice_enhanced:soul_pixel_pickaxe"
+  }
+}

@@ -1,12 +1,12 @@
 package com.enchantmentSkill.mixin;
 
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -16,13 +16,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import wither_title.WitherTitleHelper;
 
 @Mixin(LivingEntityRenderer.class)
-public abstract class DiveGhostRenderMixin<T extends LivingEntity> {
+public abstract class DiveGhostRenderMixin<T extends LivingEntity> extends EntityRenderer<T> {
+
+    protected DiveGhostRenderMixin(EntityRendererProvider.Context context) {
+        super(context);
+    }
 
     @Unique
     private static final ThreadLocal<LivingEntity> malice$rendering = new ThreadLocal<>();
-
-    @Shadow
-    public abstract ResourceLocation getTextureLocation(T entity);
 
     @Inject(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             at = @At("HEAD"))
@@ -42,6 +43,9 @@ public abstract class DiveGhostRenderMixin<T extends LivingEntity> {
     private void malice$ghostRenderType(T entity, boolean bodyVisible, boolean translucent, boolean glowing,
                                         CallbackInfoReturnable<RenderType> cir) {
         if (!(entity instanceof WitherBoss wither) || !WitherTitleHelper.isDiveGhost(wither)) return;
+        // 虚影只应存在于俯冲飞行途中：已移除或已隐形（尾杀溶解）时绝不能再强制渲染，
+        // 否则客户端会一直按 0.1 alpha 画一个半透明残影
+        if (wither.isRemoved() || wither.isInvisible()) return;
         cir.setReturnValue(RenderType.entityTranslucent(this.getTextureLocation(entity)));
     }
 

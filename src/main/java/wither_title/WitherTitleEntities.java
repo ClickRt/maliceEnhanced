@@ -47,6 +47,16 @@ public class WitherTitleEntities {
                     .clientTrackingRange(48).updateInterval(3)
                     .build("undefined_wither_servant"));
 
+    /** 未定义凋灵演出用的纯视觉实体（环/霜/雷圈/护壳）：无碰撞、不存档、生命周期极短 */
+    public static final RegistryObject<EntityType<WitherShowEffectEntity>> WITHER_SHOW_EFFECT =
+            ENTITIES.register("wither_show_effect", () -> EntityType.Builder
+                    .<WitherShowEffectEntity>of(WitherShowEffectEntity::new, MobCategory.MISC)
+                    .sized(0.1F, 0.1F).fireImmune().noSummon()
+                    // updateInterval 从 8 降到 3：巨剑下落只有 133 tick，
+                    // 8 tick 一包会让客户端看到明显的"跳格"，剑尖朝向也会抖
+                    .clientTrackingRange(16).updateInterval(3)
+                    .build("wither_show_effect"));
+
     // 星冕宝晶头衔 6 召唤的悦灵仆从：自定义 Allay 子类，血 30、仅主人可交互（防接管）
     public static final RegistryObject<EntityType<weapon.starcrystal.StarCoronaServantAllay>> STAR_CORONA_SERVANT_ALLAY =
             ENTITIES.register("star_corona_servant_allay", () -> EntityType.Builder

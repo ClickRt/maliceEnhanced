@@ -1,0 +1,20 @@
+{
+  "conditions": [{ "type": "forge:mod_loaded", "modid": "goety" }],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": { "item": "goety:cursed_ingot" },
+    "C": { "item": "malice_enhanced:soul_metal_ingot" },
+    "S": { "item": "malice_enhanced:soul_upgrade_smithing_template" }
+  },
+  "pattern": [
+    "#S#",
+    "#C#",
+    "###"
+  ],
+  "result": {
+    "count": 2,
+    "item": "malice_enhanced:soul_upgrade_smithing_template"
+  },
+  "show_notification": true
+}

@@ -4,7 +4,7 @@ license="${mod_license}"
 
 [[mods]]
 modId="malice_enhanced"
-version="1.0.2"
+version="${mod_version}"
 displayName="Malice Enhanced"
 logoFile="logo.png"
 authors="LJY"
@@ -35,21 +35,7 @@ description='''Malice Enhanced (恶意·扩展附魔)'''
     side="BOTH"
 
 [[dependencies.malice_enhanced]]
-    modId="goety_revelation"
-    mandatory=false
-    versionRange="[1.20.1,)"
-    ordering="AFTER"
-    side="BOTH"
-
-[[dependencies.malice_enhanced]]
     modId="irons_spellbooks"
-    mandatory=false
-    versionRange="[1.20.1,)"
-    ordering="AFTER"
-    side="BOTH"
-
-[[dependencies.malice_enhanced]]
-    modId="ending_library"
     mandatory=false
     versionRange="[1.20.1,)"
     ordering="AFTER"
@@ -66,5 +52,12 @@ description='''Malice Enhanced (恶意·扩展附魔)'''
     modId="jade"
     mandatory=false
     versionRange="[11,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.malice_enhanced]]
+    modId="geckolib"
+    mandatory=true
+    versionRange="[4.8.4,)"
     ordering="AFTER"
     side="BOTH"

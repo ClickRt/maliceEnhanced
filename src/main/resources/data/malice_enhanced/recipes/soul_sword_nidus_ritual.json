@@ -1,0 +1,49 @@
+{
+  "conditions": [{ "type": "forge:mod_loaded", "modid": "goety" }],
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "craftType": "soul_ritual",
+  "activation_item": {
+    "item": "minecraft:netherite_sword"
+  },
+  "soulCost": 333,
+  "duration": 30,
+  "entity_to_sacrifice": {
+    "tag": "malice_enhanced:soul_ritual_sacrifice",
+    "display_name": "entity.goety.apostle"
+  },
+  "ingredients": [
+    {
+      "item": "minecraft:wither_skeleton_skull"
+    },
+    {
+      "item": "minecraft:wither_skeleton_skull"
+    },
+    {
+      "item": "minecraft:wither_skeleton_skull"
+    },
+    {
+      "type": "malice_enhanced:entitled_nether_star"
+    },
+    {
+      "item": "minecraft:totem_of_undying"
+    },
+    {
+      "item": "minecraft:soul_lantern"
+    },
+    {
+      "item": "minecraft:echo_shard"
+    },
+    {
+      "item": "minecraft:ender_pearl"
+    },
+    {
+      "type": "forge:partial_nbt",
+      "item": "minecraft:enchanted_book",
+      "nbt": "{StoredEnchantments:[{id:\"malice_enhanced:pure_malice\"}]}"
+    }
+  ],
+  "result": {
+    "item": "malice_enhanced:soul_sword_nidus"
+  }
+}

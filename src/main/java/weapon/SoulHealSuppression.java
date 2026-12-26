@@ -17,24 +17,38 @@ public final class SoulHealSuppression {
 
     /** 压制窗口：5 秒（100 tick），普通攻击每刀刷新 */
     private static final long WINDOW_TICKS = 100L;
-    private static final Map<UUID, Long> MARKED = new HashMap<>();
+    private static final Map<UUID, Long> EXPIRES = new HashMap<>();
     private static final Map<UUID, Float> FACTORS = new HashMap<>();
 
     private SoulHealSuppression() {
     }
 
     public static void mark(LivingEntity entity, float factor) {
-        if (entity.level().isClientSide) return;
+        mark(entity, factor, WINDOW_TICKS);
+    }
+
+    /**
+     * 标记实体进入治疗压制状态；若已有未过期压制，取更强（更小系数）与更长持续时间。
+     */
+    public static void mark(LivingEntity entity, float factor, long durationTicks) {
+        if (entity == null || entity.level().isClientSide || durationTicks <= 0L) return;
         UUID id = entity.getUUID();
         long now = entity.level().getGameTime();
-        MARKED.put(id, now);
-        FACTORS.put(id, factor);
-        if (MARKED.size() > 256) {
-            long cutoff = now - WINDOW_TICKS * 2L;
-            Iterator<Map.Entry<UUID, Long>> it = MARKED.entrySet().iterator();
+        long newExpire = now + durationTicks;
+        Long existingExpire = EXPIRES.get(id);
+        if (existingExpire != null && existingExpire > now) {
+            float existingFactor = FACTORS.getOrDefault(id, 1.0F);
+            FACTORS.put(id, Math.min(existingFactor, factor));
+            EXPIRES.put(id, Math.max(existingExpire, newExpire));
+        } else {
+            FACTORS.put(id, factor);
+            EXPIRES.put(id, newExpire);
+        }
+        if (EXPIRES.size() > 256) {
+            Iterator<Map.Entry<UUID, Long>> it = EXPIRES.entrySet().iterator();
             while (it.hasNext()) {
                 Map.Entry<UUID, Long> e = it.next();
-                if (e.getValue() < cutoff) {
+                if (e.getValue() <= now) {
                     it.remove();
                     FACTORS.remove(e.getKey());
                 }
@@ -44,13 +58,13 @@ public final class SoulHealSuppression {
 
     /** 返回当前压制系数（1.0 = 不压制，0.5 = 治疗减半） */
     public static float getFactor(LivingEntity entity) {
-        if (entity.level().isClientSide) return 1.0F;
+        if (entity == null || entity.level().isClientSide) return 1.0F;
         UUID id = entity.getUUID();
-        Long t = MARKED.get(id);
-        if (t == null) return 1.0F;
+        Long expire = EXPIRES.get(id);
+        if (expire == null) return 1.0F;
         long now = entity.level().getGameTime();
-        if (now - t > WINDOW_TICKS) {
-            MARKED.remove(id);
+        if (now > expire) {
+            EXPIRES.remove(id);
             FACTORS.remove(id);
             return 1.0F;
         }

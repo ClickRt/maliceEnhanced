@@ -1,11 +1,13 @@
 package weapon;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -14,6 +16,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.Vec3;
+import weapon.entity.SingleHeadArrowEntity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
@@ -35,6 +39,11 @@ public class SoulBowItem extends BowItem {
     public static final float FULL_DRAW_VELOCITY = 6.0F;  //基础动量=6
     public static final String KILLS_TAG = "SoulBowKills";
     public static final int KILLS_PER_DAMAGE = 100;
+    public static final String SINGLE_HEAD_TAG = "SoulBowSingleHead";
+    public static final double SINGLE_HEAD_BASE_DAMAGE = 666.0;
+    public static final double SINGLE_HEAD_KILLS_PER_DAMAGE = 10.0;
+    public static final float SINGLE_HEAD_VELOCITY = 8.0F;
+    public static final int BOW_HIT_BLOCKADE_TICKS = 200;
     /** 三连发的偏航角偏移：中间 0°，两侧各偏 2°（上一发为左、下一发为右） */
     private static final float[] TRIPLE_SHOT_YAW_OFFSETS = {-2.0F, 0.0F, 2.0F};
 
@@ -44,6 +53,26 @@ public class SoulBowItem extends BowItem {
         }
         CompoundTag tag = stack.getTag();
         return tag == null ? 0 : tag.getInt(KILLS_TAG);
+    }
+
+    /** 单头箭模式：潜行右键切换，箭矢换成单发高伤的星魂箭。 */
+    public static boolean isSingleHeadMode(ItemStack stack) {
+        if (stack.isEmpty() || !stack.hasTag()) {
+            return false;
+        }
+        CompoundTag tag = stack.getTag();
+        return tag != null && tag.getBoolean(SINGLE_HEAD_TAG);
+    }
+
+    public static boolean toggleSingleHeadMode(ItemStack stack) {
+        boolean single = !isSingleHeadMode(stack);
+        stack.getOrCreateTag().putBoolean(SINGLE_HEAD_TAG, single);
+        return single;
+    }
+
+    /** 单头箭伤害：基础 666，每 10 次击杀 +1。 */
+    public static double getSingleHeadDamage(ItemStack stack) {
+        return SINGLE_HEAD_BASE_DAMAGE + getKills(stack) / SINGLE_HEAD_KILLS_PER_DAMAGE;
     }
 
     public static void addKill(ItemStack stack, Entity owner) {
@@ -114,6 +143,21 @@ public class SoulBowItem extends BowItem {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (player.isShiftKeyDown()) {
+            if (!level.isClientSide) {
+                boolean single = toggleSingleHeadMode(stack);
+                MutableComponent msg = Component.translatable(
+                        "item.malice_enhanced.soul_bow.mode.switch",
+                        Component.translatable(single
+                                ? "item.malice_enhanced.soul_bow.mode.single"
+                                : "item.malice_enhanced.soul_bow.mode.normal"));
+                player.displayClientMessage(msg, true);
+                level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        single ? SoundEvents.AMETHYST_BLOCK_RESONATE : SoundEvents.AMETHYST_BLOCK_CHIME,
+                        SoundSource.PLAYERS, 0.9F, single ? 1.5F : 0.9F);
+            }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        }
         InteractionResultHolder<ItemStack> ret = net.minecraftforge.event.ForgeEventFactory.onArrowNock(
                 stack, level, player, hand, true);
         if (ret != null) {
@@ -164,6 +208,36 @@ public class SoulBowItem extends BowItem {
 
         float power = getPowerForTime(charge);
         if ((double) power < 0.1D) {
+            return;
+        }
+
+        // 单头箭模式：一发高伤星魂箭，附带蓄力等级与开火特效
+        if (isSingleHeadMode(stack)) {
+            if (!level.isClientSide) {
+                int chargeLevel = SingleHeadArrowEntity.chargeLevelForTicks(charge);
+                SingleHeadArrowEntity arrow = new SingleHeadArrowEntity(level, player);
+                arrow.setChargeLevel(chargeLevel);
+                arrow.setSourceBow(stack);
+                float velocity = SINGLE_HEAD_VELOCITY + chargeLevel;
+                arrow.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, power * velocity, 1.0F);
+                level.addFreshEntity(arrow);
+                if (level instanceof ServerLevel server) {
+                    Vec3 look = player.getLookAngle();
+                    Vec3 muzzle = player.getEyePosition().add(look.scale(1.2));
+                    boolean full = chargeLevel >= 9;
+                    server.sendParticles(ParticleTypes.END_ROD, muzzle.x, muzzle.y, muzzle.z,
+                            full ? 140 : 80, 0.5, 0.5, 0.5, 0.4);
+                    server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, muzzle.x, muzzle.y, muzzle.z,
+                            full ? 70 : 40, 0.55, 0.55, 0.55, 0.15);
+                    server.sendParticles(ParticleTypes.FIREWORK, muzzle.x, muzzle.y, muzzle.z,
+                            18, 0.4, 0.4, 0.4, 0.25);
+                    server.sendParticles(ParticleTypes.SOUL, muzzle.x, muzzle.y, muzzle.z,
+                            full ? 60 : 16, 0.5, 0.5, 0.5, 0.04);
+                }
+            }
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.3F, 0.75F);
+            player.awardStat(Stats.ITEM_USED.get(this));
             return;
         }
 
@@ -247,7 +321,24 @@ public class SoulBowItem extends BowItem {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        boolean single = isSingleHeadMode(stack);
         tooltip.add(Component.translatable("item.malice_enhanced.soul_bow.kills", getKills(stack))
+                .withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("item.malice_enhanced.soul_bow.mode",
+                        Component.translatable(single
+                                ? "item.malice_enhanced.soul_bow.mode.single"
+                                : "item.malice_enhanced.soul_bow.mode.normal"))
+                .withStyle(single ? ChatFormatting.AQUA : ChatFormatting.GRAY));
+        if (single) {
+            tooltip.add(Component.translatable("item.malice_enhanced.soul_bow.single_damage",
+                            String.format("%.0f", getSingleHeadDamage(stack)))
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+            tooltip.add(Component.translatable("item.malice_enhanced.soul_bow.single_charge")
+                    .withStyle(ChatFormatting.AQUA));
+            tooltip.add(Component.translatable("item.malice_enhanced.soul_bow.single_full")
+                    .withStyle(ChatFormatting.GOLD));
+        }
+        tooltip.add(Component.translatable("item.malice_enhanced.soul_bow.mode.hint")
                 .withStyle(ChatFormatting.DARK_GRAY));
     }
 

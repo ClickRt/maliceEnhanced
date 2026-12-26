@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
  * 未定义凋灵身后竖直神环所用的"平面部件"。
  * <p>
  * 只有一块 depth=0 的方形面（512x512 模型单位），贴满整张 {@code soul_hat.png}；
- * 渲染时再按需缩放、平移、绕法线自旋。参考 Goety 的 ApostleModel/UnholyHatModel 的 halo 部件做法。
+ * 渲染时再按需缩放、平移、绕法线自旋。
  */
 public final class SoulHaloModel {
 

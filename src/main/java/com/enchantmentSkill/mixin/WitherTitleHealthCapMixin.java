@@ -50,6 +50,15 @@ public abstract class WitherTitleHealthCapMixin {
         if (entity.level().isClientSide) return;
 
         if (entity instanceof Player player) {
+            // ── 灵魂护盾优先 ────────────────────────────────────────────────
+            // 穿齐四件灵魂套时，玩家血量写入交给 SoulArmorEvents 的护盾闸门处理。
+            // 必须在这里让路：本方法在 HEAD 处 ci.cancel()，一旦取消，
+            // 原版 set 不再执行，护盾挂在 TAIL 的补血注入就永远不会触发
+            // （这也正是改造过程中「护盾收到 0 条命中日志」的真实原因）。
+            if (weapon.armor.SoulArmorEvents.shieldGateActive(player)) {
+                return;
+            }
+
             SynchedEntityData self = (SynchedEntityData) (Object) this;
             EntityDataAccessor<Float> healthId = LivingEntityAccessor.shatter$getDataHealthId();
             float current = self.get(healthId);
@@ -130,6 +139,8 @@ public abstract class WitherTitleHealthCapMixin {
         float current = self.get(healthId);
 
         if (!(newValue < current)) return;
+        // 本 tick 数据层确实看到了写入点调用（供 tick 末“小数额直写 vs 显示同步”判定）
+        WitherTitleHelper.noteDataLayerWriteSeen(wither);
 
         float damage = current - newValue;
 
@@ -153,6 +164,7 @@ public abstract class WitherTitleHealthCapMixin {
             WitherTitleHelper.consumeTickBudget(wither, damage);
             WitherTitleHelper.applyHiddenDamage(wither, damage);
             WitherTitleHelper.activateHurtDefend(wither);
+            WitherTitleHelper.noteLegitHealthSettlement(wither);
             return;
         }
         if (allowed > 0.0F) {
@@ -165,6 +177,7 @@ public abstract class WitherTitleHealthCapMixin {
             WitherTitleHelper.consumeTickBudget(wither, allowed);
             WitherTitleHelper.applyHiddenDamage(wither, allowed);
             WitherTitleHelper.activateHurtDefend(wither);
+            WitherTitleHelper.noteLegitHealthSettlement(wither);
         }
         ci.cancel();
     }

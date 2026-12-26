@@ -1,10 +1,12 @@
 package com.enchantmentSkill;
 
 import com.enchantmentSkill.Curse.mockingCurse.MockingCurseRegistries;
+import com.enchantmentSkill.compat.CompatConfig;
+import com.enchantmentSkill.crafting.EntitledNetherStarIngredient;
 import com.enchantmentSkill.positive.bloodDebt.BloodDebtRegistries;
+import com.enchantmentSkill.positive.healSuppression.HealSuppressionRegistries;
 import com.enchantmentSkill.positive.luckHit.LuckyHitRegistries;
 import com.enchantmentSkill.positive.pureMalice.PureMaliceRegistries;
-import com.enchantmentSkill.positive.recoil.RecoilRegistries;
 import com.enchantmentSkill.positive.shatter.CustomModRegistries;
 import com.enchantmentSkill.positive.tentacles.TheExtensionOfTentaclesRegistries;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
@@ -28,19 +30,23 @@ public class EnchantmentSkillMod {
         var bus = FMLJavaModLoadingContext.get().getModEventBus();
         LOGGER.info("Loading Extended Enchantments...");
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, WitherTitleConfig.SPEC);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, CompatConfig.SPEC, CompatConfig.FILE_NAME);
 
         CustomModRegistries.init(bus);
         LuckyHitRegistries.init(bus);
         PureMaliceRegistries.init(bus);
         TheExtensionOfTentaclesRegistries.init(bus);
         BloodDebtRegistries.init(bus);
-        RecoilRegistries.init(bus);
+        HealSuppressionRegistries.init(bus);
         MockingCurseRegistries.init(bus);
         WeaponRegistries.init(bus);
         WitherTitleEntities.init(bus);
 
         // 仆从实体属性注册（须在实体 DeferredRegister 之后，事件阶段注册）
         bus.addListener(this::onAttributeCreation);
+
+        // 自定义合成材料：头衔下界之星（三张灵魂仪式配方用）
+        EntitledNetherStarIngredient.register();
 
         // 灵魂仪式类型注册：仅在 goety 加载时执行（JEI 初始化前完成）
         if (ModList.get().isLoaded("goety")) {

@@ -1,0 +1,9 @@
+// Opt in only for the isolated GameTest run. The standard mod build has no fixture sources.
+allprojects {
+    plugins.withId('java') {
+        if (project.hasProperty('guardSmoke') && gradle.startParameter.taskNames == ['runGameTestServer']) {
+            sourceSets.main.java.srcDir('native/guard/test/forge/java')
+            sourceSets.main.resources.srcDir('native/guard/test/forge/resources')
+        }
+    }
+}

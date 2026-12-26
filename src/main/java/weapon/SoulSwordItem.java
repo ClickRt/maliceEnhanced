@@ -1,5 +1,6 @@
 package weapon;
 
+import com.enchantmentSkill.health.ShadowHealthChannel;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -35,29 +36,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import weapon.client.SoulSwordClientExtensions;
 
-import java.lang.reflect.Method;
 import java.util.function.Consumer;
 
 import static weapon.WeaponRegistries.RESISTANCE_BLOCKADE;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 public class SoulSwordItem extends SwordItem {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("SoulSword");
-
-    private static boolean hasOdamane(Player player) {
-        try {
-            Class<?> helper = Class.forName("com.mega.revelationfix.util.entity.ATAHelper2");
-            Object result = helper.getMethod("hasOdamane", net.minecraft.world.entity.Entity.class)
-                    .invoke(null, player);
-            return Boolean.TRUE.equals(result);
-        } catch (Exception e) {
-            LOGGER.info("[SoulSword] hasOdamane reflection failed: " + e);
-            return false;
-        }
-    }
 
     private static final Tier SOUL_TIER = new Tier() {
         @Override
@@ -118,7 +104,7 @@ public class SoulSwordItem extends SwordItem {
     @Override
     public void onCraftedBy(ItemStack stack, Level level, Player player) {
         stack.getOrCreateTag().putBoolean("Unbreakable", true);
-        IronSpellsCompat.initializeSpellContainer(stack);
+        IronSpellsCompat.prepareSword(stack);
     }
 
     @Override
@@ -126,7 +112,7 @@ public class SoulSwordItem extends SwordItem {
         super.inventoryTick(stack, level, entity, slotId, isSelected);
         if (!level.isClientSide) {
             stack.getOrCreateTag().putBoolean("Unbreakable", true);
-            IronSpellsCompat.initializeSpellContainer(stack);
+            IronSpellsCompat.prepareSword(stack);
         }
     }
 
@@ -155,6 +141,14 @@ public class SoulSwordItem extends SwordItem {
 
     private static final int CLICK_THRESHOLD_TICKS = 5;
 
+    /**
+     * 无垠长魂之剑每刀的灵魂直写数值（= 它的虚空面板）。
+     *
+     * <p>它是这条线的终点武器，砍 Boss 就是一刀的量；启魂之剑是胚剑，
+     * 在 {@link SoulSwordNidusItem#perHitDirectWrite} 里把这一刀改成 6 点。
+     */
+    public static final float SOUL_PANEL_DAMAGE = 2.718281828e24F;
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack itemstack = player.getItemInHand(hand);
@@ -175,39 +169,62 @@ public class SoulSwordItem extends SwordItem {
         }
     }
 
-    private void fireAOE(Level level, Player player) {
+    /** AOE 半径（格）。倪都斯之剑沿用同一套 AOE，但不改数值。 */
+    protected double aoeRadius() {
+        return 100.0D;
+    }
+
+    /** AOE 单次伤害。 */
+    protected float aoeDamage() {
+        return 100.0f;
+    }
+
+    /**
+     * 是否走「Boss 直写通道」：影子血清零、血量上限削减、
+     * 治疗压制全部开启。倪都斯之剑把它关掉，退化成一件普通的高数值武器。
+     */
+    protected boolean soulWriteBossChannel() {
+        return true;
+    }
+
+    /** 每刀附加的灵魂伤害（绕过常规护甲的直写）；与这把剑的虚空面板同量级。 */
+    protected float perHitDirectWrite(LivingEntity target) {
+        return SOUL_PANEL_DAMAGE;
+    }
+
+    protected void fireAOE(Level level, Player player) {
         DamageSource voidSource = new DamageSource(
                 level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
                         .getHolderOrThrow(SOUL_SWORD_DAMAGE), player);
-        AABB box = player.getBoundingBox().inflate(100.0D);
+        AABB box = player.getBoundingBox().inflate(this.aoeRadius());
         for (Entity e : level.getEntities(player, box)) {
-            if (StarFantasyHadesBan.tryBanAndDiscard(e)) {
-                continue;
-            }
             if (!(e instanceof LivingEntity target)) continue;
             if (e instanceof Player) continue;
             if (isPlayerServant(e)) continue;
             if (e instanceof TamableAnimal tamed && tamed.isTame()) continue;
-            if ("dummmmmmy:target_dummy".equals(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString())) {
-                continue;
-            }
-
-            // 外部 Mod 走灵魂直写（其 actuallyHurt 覆盖版吞掉原版伤害）；其余照常
             // 抗性压制：右键AOE命中即施加 8 秒（160 tick），清除已有抗性提升
-            target.removeEffect(MobEffects.DAMAGE_RESISTANCE);
-            target.addEffect(new MobEffectInstance(RESISTANCE_BLOCKADE.get(), 160, 0));
-
-            if (!SoulSwordEventHandler.tryDirectWriteDamage(target, player, 100.0f)) {
-                target.hurt(voidSource, 100.0f);
-            } else {
-                SoulSwordEventHandler.markSoulSwordHealSuppression(target);
+            // 倪都斯之剑不做压制（它没有 Boss 级特权）
+            if (!(this instanceof SoulSwordNidusItem)) {
+                target.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+                target.addEffect(new MobEffectInstance(RESISTANCE_BLOCKADE.get(), 160, 0));
             }
+
+            float before = target.getHealth();
+            float amount = this.aoeDamage();
+            boolean applied = SoulSwordEventHandler.tryDirectWriteDamage(target, player, amount);
+            if (!applied) target.hurt(voidSource, amount);
+            if (this.soulWriteBossChannel()) {
+                applied |= BehaviorUpgradeChain.pursueIfClamped(target, player, amount, before);
+            }
+            if (!applied) continue;
+            SoulSwordEventHandler.markSoulSwordHealSuppression(target);
         }
         level.playSound(null, player.blockPosition(),
                 WeaponSounds.SWING_SWORD.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
     }
 
-    private static boolean isPlayerServant(Entity entity) {
+    /** 玩家仆从排除（Goety Owned 属豁免项：友伤排除，不是点名对抗）。 */
+    public static boolean isPlayerServant(Entity entity) {
         try {
             Class<?> ownedClass = Class.forName("com.Polarice3.Goety.common.entities.neutral.Owned");
             if (!ownedClass.isInstance(entity)) return false;
@@ -218,7 +235,6 @@ public class SoulSwordItem extends SwordItem {
         }
     }
 
-
     @Override
     public boolean canPerformAction(ItemStack stack, net.minecraftforge.common.ToolAction toolAction) {
         return net.minecraftforge.common.ToolActions.DEFAULT_SWORD_ACTIONS.contains(toolAction);
@@ -228,48 +244,12 @@ public class SoulSwordItem extends SwordItem {
             ResourceKey.create(Registries.DAMAGE_TYPE,
                     ResourceLocation.fromNamespaceAndPath("malice_enhanced", "soul_sword"));
 
-    private static final Map<String, Float> BYPASS_DAMAGE_ENTITIES = Map.of(
-            "cataclysm:the_leviathan", 2371828e24f,
-            "goety:damned", 2.71828e24f
-    );
-
-    private static final Set<String> DIRECT_KILL_ENTITIES = Set.of(
-            "jerotesvillage:variant_zsiein"
-    );
-
-    private static final Set<String> REMOVE_ON_ATTACK_ENTITIES = Set.of(
-            "goety:fire_tornado",
-            "goety:obsidian_monolith"
-    );
-
-    private static final ResourceKey<DamageType> AVARITIA_INFINITY_DAMAGE =
-            ResourceKey.create(Registries.DAMAGE_TYPE,
-                    ResourceLocation.fromNamespaceAndPath("avaritia", "infinity"));
-
-    private static final Map<EquipmentSlot, String> INFINITY_ARMOR = Map.of(
-            EquipmentSlot.HEAD, "avaritia:infinity_helmet",
-            EquipmentSlot.CHEST, "avaritia:infinity_chestplate",
-            EquipmentSlot.LEGS, "avaritia:infinity_pants",
-            EquipmentSlot.FEET, "avaritia:infinity_boots"
-    );
-
     @Override
     public boolean onLeftClickEntity(ItemStack stack, Player player, Entity entity) {
         if (player.level().isClientSide()) return false;
 
         String typeKey = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
-        LOGGER.info("[SoulSword] onLeftClickEntity target=" + typeKey + " attackerHasHalo=" + hasOdamane(player));
-
-        if (StarFantasyHadesBan.tryBanAndDiscard(entity)) {
-            playAttack(player);
-            return true;
-        }
-
-        if (REMOVE_ON_ATTACK_ENTITIES.contains(typeKey)) {
-            entity.discard();
-            playAttack(player);
-            return true;
-        }
+        LOGGER.info("[SoulSword] onLeftClickEntity target=" + typeKey);
 
         LivingEntity target = resolveVictim(entity);
         if (target == null) return false;
@@ -277,93 +257,46 @@ public class SoulSwordItem extends SwordItem {
         // 抗性压制：左键平A命中即施加 8 秒（160 tick），清除已有抗性提升
         // 放在此处而非 onSoulSwordAttack，是因为 外部 Mod 等高优先级实体走
         // tryDirectWriteDamage 后 return true 吞掉原版 hurt()，LivingDamageEvent 不触发
-        target.removeEffect(MobEffects.DAMAGE_RESISTANCE);
-        target.addEffect(new MobEffectInstance(RESISTANCE_BLOCKADE.get(), 160, 0));
+        if (!(this instanceof SoulSwordNidusItem)) {
+            target.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+            target.addEffect(new MobEffectInstance(RESISTANCE_BLOCKADE.get(), 160, 0));
+        }
 
-        if (SoulSwordEventHandler.isApollyonForm(target)) {
-            killApollyon(target, player);
+        // 影子血目标（真血不在 DATA_HEALTH，或被内部窗口接管）：常规直写会被
+        // 自己的存储覆盖回去，"掉一点后锁血"。先按实测定位真正驱动 getHealth
+        // 的存储并清零，再补一次正常 hurt() 让目标走自己的死亡序列。
+        // capability 血不走「清零 + 补 hurt」的一次性击杀：真血在那张数据里，
+        // 清零 DATA_HEALTH 只会留下一个 0 血不死的镜像。交给 tryDirectWriteDamage 的
+        // 通用 capability 通道按量扣除，让目标自己的死亡序列接手。
+        if (this.soulWriteBossChannel() && !com.enchantmentSkill.health.CapabilityHealthStore.hasStore(target)
+                && ShadowHealthChannel.requiresShadowWrite(target) && ShadowHealthChannel.zero(target)) {
+            finishShadowKill(target, player);
             playAttack(player);
             return true;
         }
 
-        String targetType = BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString();
-
-        if (DIRECT_KILL_ENTITIES.contains(targetType)) {
-            if ("jerotesvillage:variant_zsiein".equals(targetType)) {
-                directKillVariantZsiein(target, player);
-            } else {
-                DamageSource voidSource = new DamageSource(
-                        player.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
-                                .getHolderOrThrow(SOUL_SWORD_DAMAGE), player);
-                directKill(target, player, voidSource);
-            }
-            playAttack(player);
-            return true;
+        // 灵魂直写：数值由武器自己定（无垠长魂之剑 = 最大生命 2% + 20，启魂之剑 = 6）。
+        // 只写这么多 —— 它不是「必杀」，也不替原版面板伤害补刀。
+        float healthBefore = target.getHealth();
+        float soulDamage = perHitDirectWrite(target);
+        boolean soulApplied = SoulSwordEventHandler.tryDirectWriteDamage(target, player,
+                soulDamage, this.soulWriteBossChannel());
+        if (this.soulWriteBossChannel()) {
+            soulApplied |= BehaviorUpgradeChain.pursueIfClamped(target, player, soulDamage, healthBefore);
         }
-
-        boolean infinite = isInfiniteArmorUser(target);
-        LOGGER.info("[SoulSword] isInfiniteArmorUser=" + infinite + " hp=" + target.getHealth() + "/" + target.getMaxHealth());
-
-        if (infinite) {
-            try {
-                DamageSource infinitySource = new DamageSource(
-                        player.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
-                                .getHolderOrThrow(AVARITIA_INFINITY_DAMAGE), player);
-                directKill(target, player, infinitySource);
-                playAttack(player);
-                return true;
-            } catch (Exception e) {
-                LOGGER.info("[SoulSword] avaritia infinity damage type NOT found, falling through");
-            }
-        }
-
-        Float damage = BYPASS_DAMAGE_ENTITIES.get(targetType);
-
-        if (damage != null) {
-            DamageSource voidSource = new DamageSource(
-                    player.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
-                            .getHolderOrThrow(SOUL_SWORD_DAMAGE), player);
-            target.hurt(voidSource, damage);
-            playAttack(player);
-            return true;
-        }
-
-        // 对所有实体均走直写改血，绕过 setHealth 及其所有限伤/无敌拦截
-        // （每刀 2% 最大生命 + 20 点绝对真伤，绕过闸门，附带 -50% 治疗压制）。
-        // 特殊 Boss 需要吞掉原版攻击避免 2.7e33 伤害反弹，但普通实体不需要，
-        // 让面板 2.7e33 伤害也能打出来，兼顾"秒杀普通怪+真伤磨BOSS"。
-        if (SoulSwordEventHandler.tryDirectWriteDamage(target, player,
-                target.getMaxHealth() * 0.02F + 20.0F)) {
+        if (!(this instanceof SoulSwordNidusItem) && soulApplied) {
             SoulSwordEventHandler.markSoulSwordHealSuppression(target);
+        }
+
+        if (soulApplied) {
             playAttack(player);
-            // 只有 外部 Mod 需要吞原版伤害，其他实体放原版伤害过去（打出面板 e*10^24）
+            // 特殊 EntityData 的目标会吞掉原版伤害（其 actuallyHurt 覆盖版），必须在此拦下；
+            // 其余目标返回 false，让原版 {@code Player.attack} 照常用面板伤害打这一刀。
+            // 面板伤害走正常 hurt()，该吃护甲/无敌帧/上限就吃 —— 那是目标自己的防御。
             return SoulSwordEventHandler.isSpecialHealthEntity(target);
         }
 
         return false;
-    }
-
-    private void directKill(LivingEntity victim, Player player, DamageSource source) {
-        if (victim.level().isClientSide || victim.isDeadOrDying()) {
-            return;
-        }
-        victim.setNoActionTime(0);
-        victim.walkAnimation.setSpeed(1.5F);
-        victim.lastHurt = Float.MAX_VALUE;
-        victim.lastHurtByPlayerTime = 100;
-        victim.lastDamageSource = source;
-        victim.lastDamageStamp = victim.level().getGameTime();
-        victim.getCombatTracker().recordDamage(source, Float.MAX_VALUE);
-        victim.setLastHurtByPlayer(player);
-        victim.setHealth(victim.getHealth() - Float.MAX_VALUE);
-        victim.gameEvent(net.minecraft.world.level.gameevent.GameEvent.ENTITY_DAMAGE);
-        victim.hurtDuration = 10;
-        victim.hurtTime = victim.hurtDuration;
-        victim.level().broadcastDamageEvent(victim, source);
-        victim.hurtMarked = true;
-        if (victim.isDeadOrDying()) {
-            directDie(victim, player, source);
-        }
     }
 
     private void directDie(LivingEntity victim, Player player, DamageSource source) {
@@ -383,15 +316,17 @@ public class SoulSwordItem extends SwordItem {
         victim.setPose(net.minecraft.world.entity.Pose.DYING);
     }
 
-    private void killApollyon(LivingEntity victim, Player player) {
+    /**
+     * 完成影子血目标的击杀：存储已被清零，这里补齐击杀归属并驱动其死亡序列。
+     *
+     * <p>不直接改死亡标志，而是走 {@link LivingEntity#die} 让目标自己的收尾逻辑
+     * （掉落、成就、演出）正常运行；只有它明确拒绝时才强制移除。
+     */
+    private void finishShadowKill(LivingEntity victim, Player player) {
         if (victim.level().isClientSide() || victim.isRemoved()) {
             return;
         }
-        LOGGER.info("[SoulSword] Apollyon one-shot kill");
-
-        // 新旧两版通吃：旧版置零 apollyonHealth 同步字段，新版直写 DATA_HEALTH_ID，
-        // 均绕过 setHealth 的每次伤害上限 / 命中冷却。
-        zeroApollyonHealth(victim);
+        LOGGER.info("[SoulSword] shadow-health one-shot kill");
 
         DamageSource source = player.damageSources().playerAttack(player);
         victim.setNoActionTime(0);
@@ -414,90 +349,16 @@ public class SoulSwordItem extends SwordItem {
         if (!victim.isRemoved() && !victim.dead && victim.isDeadOrDying()) {
             directDie(victim, player, source);
         }
-    }
 
-    private static void zeroApollyonHealth(LivingEntity victim) {
-        Class<?> apostleClass = null;
-        try {
-            apostleClass = Class.forName("com.Polarice3.Goety.common.entities.boss.Apostle");
-        } catch (Throwable t) {
-            LOGGER.info("[SoulSword] zeroApollyonHealth: Apostle class not found: " + t);
-        }
-
-        // 旧版 RevelationFix（≤4.2）：血量存于 apollyonHealth 同步字段（revelaionfix$setApollyonHealth）
-        if (apostleClass != null && apostleClass.isInstance(victim)) {
-            try {
-                Method setter;
-                try {
-                    setter = apostleClass.getMethod("revelaionfix$setApollyonHealth", float.class);
-                } catch (NoSuchMethodException e) {
-                    setter = apostleClass.getDeclaredMethod("revelaionfix$setApollyonHealth", float.class);
-                }
-                setter.setAccessible(true);
-                setter.invoke(victim, 0.0F);
-            } catch (Throwable t) {
-                LOGGER.info("[SoulSword] zeroApollyonHealth (apollyonHealth field) failed: " + t);
-            }
-            // 新版 RevelationFix 4.4：setter 运行时被 ASM 改名，血量实际在 MegaCapability，
-            // 走未改名的 EventUtil.setData
-            try {
-                Class<?> eventUtilClass = Class.forName("com.mega.revelationfix.util.EventUtil");
-                eventUtilClass.getMethod("setData", apostleClass, float.class).invoke(null, victim, 0.0F);
-            } catch (Throwable t) {
-                LOGGER.info("[SoulSword] zeroApollyonHealth (EventUtil capability) failed: " + t);
-            }
-        }
-
-        // 纯 2.3.3fix（无 RevelationFix）：血量在普通 DATA_HEALTH_ID，直写 0 绕过 setHealth 限伤
-        try {
-            SoulSwordEventHandler.directSetHealth(victim, 0.0F);
-        } catch (Throwable t) {
-            LOGGER.info("[SoulSword] zeroApollyonHealth (direct health write) failed: " + t);
-        }
-    }
-
-    private void directKillVariantZsiein(LivingEntity victim, Player player) {
-        try {
-            java.lang.reflect.Method setWantAway = victim.getClass().getMethod("setWantAway", boolean.class);
-            setWantAway.setAccessible(true);
-            setWantAway.invoke(victim, true);
-        } catch (Exception e) {
-            LOGGER.error("[SoulSword] setWantAway failed: " + e);
-        }
-        try {
-            java.lang.reflect.Method setNormal = victim.getClass().getMethod("setExaltedNormal", float.class);
-            setNormal.setAccessible(true);
-            setNormal.invoke(victim, 1.0F);
-        } catch (Exception e) {
-            LOGGER.error("[SoulSword] setExaltedNormal failed: " + e);
-        }
-        try {
-            java.lang.reflect.Method setAway = victim.getClass().getMethod("setExaltedAway", float.class);
-            setAway.setAccessible(true);
-            setAway.invoke(victim, 1.0F);
-        } catch (Exception e) {
-            LOGGER.error("[SoulSword] setExaltedAway failed: " + e);
-        }
-
-        // 掉落 Boss 战利品 + 经验 (AT 使 dropAllDeathLoot 公开)
-        try {
-            victim.dropAllDeathLoot(player.damageSources().playerAttack(player));
-        } catch (Exception e) {
-            LOGGER.error("[SoulSword] dropAllDeathLoot failed: " + e);
-        }
-        player.killedEntity((net.minecraft.server.level.ServerLevel) victim.level(), victim);
-        // 不立即移除 —— 让 tickDeath 自然播放"放逐"序列 (死亡动画 + "你亲眼见证了放逐"播报 + 额外66666经验)
+        // 收尾演出兜底：部分 Boss 的 die() 要求死亡计时已启动才放行，而
+        // 一次性击杀是从"计时为 0"直接跳到 0 血，命中该门槛后整段 die 被吞，
+        // 表现为"0 血但停在原地"。这里把计时与 dead 标回正常起点，让
+        // tickDeath 接手后续演出（尾杀、死亡动画、掉落）。
+        SoulSwordEventHandler.ensureDeathSequenceStarts(victim, player);
     }
 
     private LivingEntity resolveVictim(Entity entity) {
-        if (entity instanceof LivingEntity le) {
-            return le;
-        }
-        if (entity instanceof net.minecraftforge.entity.PartEntity<?> part
-                && part.getParent() instanceof LivingEntity parent) {
-            return parent;
-        }
-        return null;
+        return SoulHit.resolveTarget(entity) instanceof LivingEntity living ? living : null;
     }
 
     private static void playAttack(Player player) {
@@ -507,30 +368,35 @@ public class SoulSwordItem extends SwordItem {
                 SoundSource.PLAYERS, 1.0f, 1.0f);
     }
 
-    public static boolean isInfiniteArmorUser(LivingEntity entity) {
-        for (Map.Entry<EquipmentSlot, String> entry : INFINITY_ARMOR.entrySet()) {
-            ItemStack slotStack = entity.getItemBySlot(entry.getKey());
-            if (slotStack.isEmpty()) return false;
-            if (!entry.getValue().equals(BuiltInRegistries.ITEM.getKey(slotStack.getItem()).toString())) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     @Override
     public Component getName(ItemStack stack) {
         String text = Component.translatable(this.getDescriptionId(stack)).getString();
-        return makeGradient(text);
+        int[] colors = this.gradientColors();
+        long tick = this.animatedName() ? System.currentTimeMillis() / 100 : 0L;
+        return makeGradient(text, colors[0], colors[1], colors[2], tick);
     }
 
-    private static Component makeGradient(String text) {
-        long tick = System.currentTimeMillis() / 100;
+    /** 名字渐变的三个色标；倪都斯之剑换成金色系。 */
+    protected int[] gradientColors() {
+        return new int[]{0x06FFFA, 0x0412FC, 0x7359EB};
+    }
+
+    /** 名字渐变是否随时间流动。倪都斯之剑为静态渐变。 */
+    protected boolean animatedName() {
+        return true;
+    }
+
+    /** 实体触及加成（格）。倪都斯之剑为 1.0。 */
+    protected double reachBonus() {
+        return 3.0D;
+    }
+
+    private static Component makeGradient(String text, int c1, int c2, int c3, long tick) {
         MutableComponent result = Component.literal("");
         int n = Math.max(text.length(), 1);
         for (int i = 0; i < text.length(); i++) {
             float t = ((tick + i * (20 / n)) % 20) / 20.0f;
-            int color = lerp3Color(0x06FFFA, 0x0412FC, 0x7359EB, t);
+            int color = lerp3Color(c1, c2, c3, t);
             result.append(Component.literal(String.valueOf(text.charAt(i)))
                     .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(color))));
         }
@@ -562,8 +428,8 @@ public class SoulSwordItem extends SwordItem {
         if (slot == EquipmentSlot.MAINHAND) {
             modifiers.put(ForgeMod.ENTITY_REACH.get(),
                     new AttributeModifier(UUID.fromString("a1b2c3d4-e5f6-7890-abcd-ef1234567890"),
-                            "SoulSword reach bonus", 3.0, AttributeModifier.Operation.ADDITION));
-            IronSpellsCompat.addIronAttributes(modifiers);
+                            "SoulSword reach bonus", this.reachBonus(), AttributeModifier.Operation.ADDITION));
+            IronSpellsCompat.addSwordAttributes(modifiers, this instanceof SoulSwordNidusItem);
         }
         return modifiers;
     }

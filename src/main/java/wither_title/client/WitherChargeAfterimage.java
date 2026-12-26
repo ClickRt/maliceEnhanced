@@ -22,6 +22,8 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = "malice_enhanced", bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class WitherChargeAfterimage {
     static final int LIFE = 4;
+    /** 瞬移替身残影的存在时长（比普通残影长，用来"骗"一下视线） */
+    static final int DECOY_LIFE = 12;
     private static final List<Ghost> GHOSTS = new ArrayList<>();
     private static final Map<Integer, Vec3> LAST = new HashMap<>();
 
@@ -45,6 +47,11 @@ public final class WitherChargeAfterimage {
             if (prev == null) continue;
             double distSq = prev.distanceToSqr(now);
             if (distSq < 1.44D) continue;
+            // 瞬移（有 BLINK_TICKS 且位移够大）：不再拖一条线，而是在起点留一个会闪的替身
+            if (WitherTitleHelper.getBlinkTicks(wither) > 0 && distSq >= 6.25D) {
+                GHOSTS.add(Ghost.decoy(wither.getId(), prev.x, prev.y, prev.z, wither.getYRot()));
+                continue;
+            }
             int count = Mth.clamp((int) Math.ceil(Math.sqrt(distSq) / 1.5D), 3, 16);
             for (int i = 0; i < count; i++) {
                 double t = i / (double) count;
@@ -57,7 +64,8 @@ public final class WitherChargeAfterimage {
         }
         Iterator<Ghost> it = GHOSTS.iterator();
         while (it.hasNext()) {
-            if (++it.next().age > LIFE) it.remove();
+            Ghost ghost = it.next();
+            if (++ghost.age > ghost.life) it.remove();
         }
     }
 
@@ -75,14 +83,27 @@ public final class WitherChargeAfterimage {
         public final double y;
         public final double z;
         public final float yRot;
+        /** true = 瞬移替身（更亮、闪动、存活更久） */
+        public final boolean decoy;
+        public final int life;
         public int age;
 
         Ghost(int entityId, double x, double y, double z, float yRot) {
+            this(entityId, x, y, z, yRot, false, LIFE);
+        }
+
+        private Ghost(int entityId, double x, double y, double z, float yRot, boolean decoy, int life) {
             this.entityId = entityId;
             this.x = x;
             this.y = y;
             this.z = z;
             this.yRot = yRot;
+            this.decoy = decoy;
+            this.life = life;
+        }
+
+        static Ghost decoy(int entityId, double x, double y, double z, float yRot) {
+            return new Ghost(entityId, x, y, z, yRot, true, DECOY_LIFE);
         }
     }
 }

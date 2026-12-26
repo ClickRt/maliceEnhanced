@@ -1,4 +1,5 @@
 {
+  "conditions": [{ "type": "forge:mod_loaded", "modid": "goety" }],
   "type": "goety:ritual",
   "ritual_type": "goety:craft",
   "craftType": "soul_ritual",

@@ -100,9 +100,11 @@ public class UndefinedWitherRenderer extends WitherBossRenderer {
         public void render(PoseStack pose, MultiBufferSource buffers, int packedLight, WitherBoss wither,
                            float limbSwing, float limbSwingAmount, float partialTick,
                            float ageInTicks, float netHeadYaw, float headPitch) {
-            if (!WitherTitleHelper.isUndefinedWither(wither)) return;
+            // 未定义凋灵有常驻残影层；头衔2 只在瞬移闪光期间借用这一层
+            int blinkTicks = WitherTitleHelper.getBlinkTicks(wither);
+            if (!WitherTitleHelper.isUndefinedWither(wither) && blinkTicks <= 0) return;
             var ghosts = WitherChargeAfterimage.ghostsFor(wither.getId());
-            if (ghosts.isEmpty()) return;
+            if (ghosts.isEmpty() && blinkTicks <= 0) return;
             WitherBossModel<WitherBoss> model = this.getParentModel();
             VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(getTextureLocation(wither)));
             Vec3 renderPos = wither.getPosition(partialTick);
@@ -113,8 +115,24 @@ public class UndefinedWitherRenderer extends WitherBossRenderer {
                 scale -= ((float) invul - partialTick) / 220.0F * 0.5F;
             }
             for (WitherChargeAfterimage.Ghost ghost : ghosts) {
-                float fade = 1.0F - ghost.age / (float) WitherChargeAfterimage.LIFE;
-                fade *= fade;
+                float fade;
+                float tintR = 0.35F;
+                float tintG = 0.75F;
+                float tintB = 0.95F;
+                float alpha = 0.35F;
+                if (ghost.decoy) {
+                    // 瞬移替身：更亮更青，先保持再快速消散，并带一点闪动
+                    float p = ghost.age / (float) ghost.life;
+                    fade = p < 0.33F ? 1.0F : 1.0F - (p - 0.33F) / 0.67F;
+                    tintR = 0.45F;
+                    tintG = 0.85F;
+                    tintB = 1.0F;
+                    alpha = 0.5F;
+                    fade *= 0.85F + 0.15F * Mth.sin((ghost.age + partialTick) * 1.9F);
+                } else {
+                    fade = 1.0F - ghost.age / (float) ghost.life;
+                    fade *= fade;
+                }
                 float dx = (float) (ghost.x - renderPos.x);
                 float dy = (float) (ghost.y - renderPos.y);
                 float dz = (float) (ghost.z - renderPos.z);
@@ -127,7 +145,20 @@ public class UndefinedWitherRenderer extends WitherBossRenderer {
                 pose.scale(-scale, -scale, scale);
                 pose.translate(0.0F, -1.501F, 0.0F);
                 model.renderToBuffer(pose, consumer, packedLight, OverlayTexture.NO_OVERLAY,
-                        0.35F, 0.75F, 0.95F, 0.35F * fade);
+                        tintR, tintG, tintB, alpha * fade);
+                pose.popPose();
+            }
+            // 瞬移后的短促闪白：让"刚闪现到新位置"的那一下有存在感
+            if (blinkTicks > 0) {
+                float aura = blinkTicks / 10.0F;
+                pose.pushPose();
+                pose.translate(0.0F, 1.501F, 0.0F);
+                pose.scale(-1.0F / scale, -1.0F / scale, 1.0F / scale);
+                pose.mulPose(Axis.YP.rotationDegrees(-(180.0F - bodyYaw)));
+                pose.scale(-scale * 1.02F, -scale * 1.02F, scale * 1.02F);
+                pose.translate(0.0F, -1.501F, 0.0F);
+                model.renderToBuffer(pose, consumer, 0xF000F0, OverlayTexture.NO_OVERLAY,
+                        0.45F, 0.85F, 1.0F, 0.3F * aura);
                 pose.popPose();
             }
         }

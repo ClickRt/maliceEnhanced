@@ -27,13 +27,13 @@ public abstract class LivingEntityMixin {
     @Unique
     private boolean witherTitle$isLockingHealth = false;
 
-    /** 锁血后返回给调用者的伪血量 */
+    /** 锁血期间向调用方报告的固定血量。 */
     @Unique
-    private float witherTitle$fakeHealth = -1.0F;
+    private float witherTitle$lockReading = -1.0F;
 
-    /** Snapshot used to measure an undefined Wither's ordinary hurt() damage. */
+    /** Snapshot used to measure an undefined Wither's ordinary hurt() damage（同样避开 health/hp 字段名）. */
     @Unique
-    private float witherTitle$undefinedAttackHealth = -1.0F;
+    private float witherTitle$undefinedAttackBefore = -1.0F;
     @Unique
     private WitherBoss witherTitle$undefinedAttackOwner;
 
@@ -50,7 +50,7 @@ public abstract class LivingEntityMixin {
             WitherBoss owner = WitherTitleEventHandler.getUndefinedAttacker(source, false);
             if (owner != null && owner != self) {
                 witherTitle$undefinedAttackOwner = owner;
-                witherTitle$undefinedAttackHealth = self.getHealth();
+                witherTitle$undefinedAttackBefore = self.getHealth();
             }
         }
     }
@@ -60,9 +60,9 @@ public abstract class LivingEntityMixin {
         LivingEntity self = (LivingEntity) (Object) this;
         if (witherTitle$undefinedAttackOwner != null) {
             WitherTitleEventHandler.completeUndefinedHurt(witherTitle$undefinedAttackOwner, self,
-                    witherTitle$undefinedAttackHealth, cir.getReturnValue());
+                    witherTitle$undefinedAttackBefore, cir.getReturnValue());
             witherTitle$undefinedAttackOwner = null;
-            witherTitle$undefinedAttackHealth = -1.0F;
+            witherTitle$undefinedAttackBefore = -1.0F;
         }
         if ((Object) this instanceof Player player) {
             StarCoronaCrystalEvents.endSoulHeartHurt(player);
@@ -83,10 +83,17 @@ public abstract class LivingEntityMixin {
         WitherBoss wither = witherTitle$asUndefinedWither();
         if (wither == null) return;
 
-        // 已进入尾杀阶段，返回伪血量
-        if (witherTitle$fakeHealth > 0) {
-            cir.setReturnValue(witherTitle$fakeHealth);
-            return;
+        // 已进入尾杀阶段，返回伪血量。只在锁血状态成立时才认这个字段：
+        // 误触尾杀被自愈清掉、或字段被外部反射写脏时，作废它并按真血回答。
+        if (witherTitle$lockReading > 0) {
+            boolean locked = WitherTitleHelper.isFinalSkill(wither)
+                    || (!wither.level().isClientSide && WitherTitleHelper.getHiddenHp(wither) <= 0.5F);
+            if (locked) {
+                // 返回常量而不是字段值：字段即便被外部反射写脏，也换不来别的血量
+                cir.setReturnValue(0.3999F);
+                return;
+            }
+            witherTitle$lockReading = -1.0F;
         }
         try {
             if (wither.getEntityData().get(WitherTitleHelper.UNDEFINED_FINAL_SKILL)) {
@@ -100,13 +107,26 @@ public abstract class LivingEntityMixin {
         if (!wither.level().isClientSide) {
             cir.setReturnValue(hidden);
             if (hidden <= 0.5F) {
-                witherTitle$fakeHealth = 0.3999F;
+                witherTitle$lockReading = 0.3999F;
                 witherTitle$doTriggerLock(wither);
                 cir.setReturnValue(0.3999F);
             }
             return;
         }
-        if (cir.getReturnValue() <= 0.5F) {
+        // 客户端直接读取服务端同步的显示血量。
+        float displayed = cir.getReturnValue();
+        float slot;
+        try {
+            slot = wither.getEntityData().get(
+                    com.enchantmentSkill.mixin.LivingEntityAccessor.shatter$getDataHealthId());
+        } catch (Throwable ignored) {
+            slot = displayed;
+        }
+        if (Float.isFinite(slot) && slot >= 0.5F) {
+            cir.setReturnValue(slot);
+        } else if (displayed > 0.5F) {
+            cir.setReturnValue(displayed);
+        } else {
             cir.setReturnValue(0.3999F);
         }
     }
@@ -142,7 +162,7 @@ public abstract class LivingEntityMixin {
             }
             if (hidden <= 0.5F) {
                 ((LivingEntityAccessor) (Object) this).shatter$setDead(false);
-                witherTitle$fakeHealth = 0.3999F;
+                witherTitle$lockReading = 0.3999F;
                 witherTitle$doTriggerLock(wither);
                 ci.cancel();
             }
@@ -154,7 +174,7 @@ public abstract class LivingEntityMixin {
             hidden = WitherTitleHelper.applyIllicitWriteAndRestore(wither, current - health);
             if (hidden <= 0.5F) {
                 ((LivingEntityAccessor) (Object) this).shatter$setDead(false);
-                witherTitle$fakeHealth = 0.3999F;
+                witherTitle$lockReading = 0.3999F;
                 witherTitle$doTriggerLock(wither);
             }
             ci.cancel();
@@ -163,7 +183,7 @@ public abstract class LivingEntityMixin {
 
         if (hidden <= 0.5F) {
             ((LivingEntityAccessor) (Object) this).shatter$setDead(false);
-            witherTitle$fakeHealth = 0.3999F;
+            witherTitle$lockReading = 0.3999F;
             witherTitle$doTriggerLock(wither);
             ci.cancel();
         }
@@ -198,14 +218,18 @@ public abstract class LivingEntityMixin {
 
     @Inject(method = "hurt", at = @At("HEAD"))
     private void witherTitle$beginLegitHurt(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
-        if (witherTitle$asUndefinedWither() == null) return;
-        WitherTitleHelper.beginLegitWrite();
+        WitherBoss wither = witherTitle$asUndefinedWither();
+        if (wither == null) return;
+        if (WitherTitleHelper.beginLegitHurtScope(wither, source, amount)) {
+            WitherTitleHelper.markLegitHealthWrite(wither);
+        }
     }
 
     @Inject(method = "hurt", at = @At("RETURN"))
     private void witherTitle$endLegitHurt(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
-        if (witherTitle$asUndefinedWither() == null) return;
-        WitherTitleHelper.endLegitWrite();
+        WitherBoss wither = witherTitle$asUndefinedWither();
+        if (wither == null) return;
+        WitherTitleHelper.endLegitHurtScope(wither);
     }
 
     @Inject(method = "canAttack(Lnet/minecraft/world/entity/LivingEntity;)Z", at = @At("RETURN"), cancellable = true)
@@ -227,6 +251,11 @@ public abstract class LivingEntityMixin {
     private void witherTitle$heal(float amount, CallbackInfo ci) {
         WitherBoss wither = witherTitle$asUndefinedWither();
         if (wither == null) return;
+        // 负值/NaN 治疗不是正规回血帧，不能借正规标记改血
+        if (!(Float.isFinite(amount) && amount > 0.0F)) {
+            ci.cancel();
+            return;
+        }
         try {
             if (wither.getEntityData().get(WitherTitleHelper.UNDEFINED_FINAL_SKILL)) {
                 ci.cancel();
@@ -234,13 +263,16 @@ public abstract class LivingEntityMixin {
             }
         } catch (Throwable ignored) {
         }
+        WitherTitleHelper.markLegitHealWrite(wither);
         WitherTitleHelper.beginLegitWrite();
     }
 
     @Inject(method = "heal", at = @At("RETURN"))
     private void witherTitle$endLegitHeal(float amount, CallbackInfo ci) {
-        if (witherTitle$asUndefinedWither() == null) return;
+        WitherBoss wither = witherTitle$asUndefinedWither();
+        if (wither == null) return;
         WitherTitleHelper.endLegitWrite();
+        WitherTitleHelper.noteLegitHealthSettlement(wither);
     }
 
     /**
@@ -271,24 +303,87 @@ public abstract class LivingEntityMixin {
     }
 
     /**
-     * die 拦截（HEAD）：无条件吞掉死亡（含尾杀阶段——真正死亡由尾杀逻辑 setRemoved 完成，
-     * 防止无垠长魂之剑二次攻击走 die→dropLoot→remove 流程直接清除）
+     * 存活巡检（tick HEAD）：未定义凋灵若被外部反射直写了 destructive 的 removalReason，
+     * isRemoved() 会立刻变 true —— AI、血条、同步全停，但实体还留在世界里。
+     * 这里把字段清掉恢复存活；正常尾杀收尾走 SELF_REMOVAL 线程白名单，不受影响。
+     */
+    @Inject(method = "tick()V", at = @At("HEAD"))
+    private void witherTitle$healRemovalState(CallbackInfo ci) {
+        WitherBoss wither = witherTitle$asUndefinedWither();
+        if (wither == null) return;
+        if (WitherTitleHelper.isSelfRemovalAllowed()) return;
+        net.minecraft.world.entity.Entity.RemovalReason reason = wither.getRemovalReason();
+        if (reason != null && reason.shouldDestroy()) {
+            WitherTitleHelper.clearRemovalReason(wither);
+        }
+    }
+
+    /**
+     * 血量账本（tick HEAD）：记录本 tick 的"应有血量"。
+     * 用来兜住绕过 SynchedEntityData.set()/setHealth() 的直写
+     * （包括绕过同步触发器的字段或槽位写入）。
+     */
+    @Inject(method = "tick()V", at = @At("HEAD"))
+    private void witherTitle$snapshotHealth(CallbackInfo ci) {
+        WitherBoss wither = witherTitle$asUndefinedWither();
+        if (wither == null) return;
+        WitherTitleHelper.snapshotTickHealth(wither);
+    }
+
+    /** 血量账本（tick TAIL）：超预算的掉落一律按统一闸门回滚 */
+    @Inject(method = "tick()V", at = @At("TAIL"))
+    private void witherTitle$reconcileHealth(CallbackInfo ci) {
+        WitherBoss wither = witherTitle$asUndefinedWither();
+        if (wither == null) return;
+        WitherTitleHelper.reconcileTickHealth(wither);
+    }
+
+    /**
+     * die 拦截（HEAD）：未定义凋灵的死亡只能由"自身被打到致死"触发。
+     * <ul>
+     *   <li>尾杀阶段：照旧吞掉（真正死亡由尾杀逻辑 setRemoved 完成，
+     *       防止无垠长魂之剑二次攻击走 die→dropLoot→remove 流程直接清除）；</li>
+     *   <li>血量仍在致死阈值以上却被调用 die()：判为外部强制死亡
+     *       （外部直接调用 die()、各种强制死亡效果），
+     *       整段拦下——不锁血、不开尾杀、不改任何状态；</li>
+     *   <li>血量已到致死阈值：认这一次死亡，锁血并进入尾杀。</li>
+     * </ul>
      */
     @Inject(method = "die", at = @At("HEAD"), cancellable = true)
     private void witherTitle$die(DamageSource source, CallbackInfo ci) {
         WitherBoss wither = witherTitle$asUndefinedWither();
         if (wither == null) return;
 
+        // 未定义凋灵的死亡永远不走原版流程（真正移除由尾杀 setRemoved 完成）
+        ci.cancel();
+        if (WitherTitleEventHandler.nativeDeathBlocked()) return;
+
+        boolean inFinalSkill;
         try {
-            if (!wither.getEntityData().get(WitherTitleHelper.UNDEFINED_FINAL_SKILL)) {
+            inFinalSkill = wither.getEntityData().get(WitherTitleHelper.UNDEFINED_FINAL_SKILL);
+        } catch (Throwable t) {
+            inFinalSkill = wither.getPersistentData()
+                    .getBoolean(WitherTitleHelper.UNDEFINED_FINAL_SKILL_NBT_KEY);
+        }
+        if (inFinalSkill) return;
+
+        if (!WitherTitleEventHandler.isFatalHealth(wither)) {
+            // 外部裸调 die()：把可能被外部写脏的死亡标记复位，其余一律不动
+            try {
                 ((LivingEntityAccessor) (Object) this).shatter$setDead(false);
                 ((LivingEntityAccessor) (Object) this).shatter$setDeathTime(0);
-                witherTitle$fakeHealth = 0.3999F;
-                witherTitle$doTriggerLock(wither);
+            } catch (Throwable ignored) {
             }
+            return;
+        }
+
+        try {
+            ((LivingEntityAccessor) (Object) this).shatter$setDead(false);
+            ((LivingEntityAccessor) (Object) this).shatter$setDeathTime(0);
+            witherTitle$lockReading = 0.3999F;
+            witherTitle$doTriggerLock(wither);
         } catch (Throwable ignored) {
         }
-        ci.cancel();
     }
 
     /**

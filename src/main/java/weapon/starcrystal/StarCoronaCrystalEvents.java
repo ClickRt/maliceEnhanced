@@ -57,8 +57,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import wither_title.HurtGate;
 
 @Mod.EventBusSubscriber(modid = "malice_enhanced", bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class StarCoronaCrystalEvents {
@@ -104,133 +103,6 @@ public final class StarCoronaCrystalEvents {
      */
     private static final ThreadLocal<Map<UUID, Integer>> SOUL_HEART_HURT_CONTEXT =
             ThreadLocal.withInitial(HashMap::new);
-
-    /**
-     * State that must be temporarily opened for bonus damage. Several bosses
-     * keep a second invulnerability timer outside LivingEntity.invulnerableTime.
-     * The values are restored after the nested hurt() call so the outer hit can
-     * finish normally and the boss does not lose its regular attack cadence.
-     */
-    private static final class SpecialInvulnerabilityState {
-        private static final String[] TIMER_FIELDS = {
-                "customInvulnerableTime", // Fantasy Ending / external mod
-                "moddedInvul"              // Goety bosses
-        };
-        private static final String[][] COOLDOWN_ACCESSORS = {
-                {"allTitlesApostle_1_20_1$getHitCooldown", "allTitlesApostle_1_20_1$setHitCooldown"},
-                {"revelaionfix$getHitCooldown", "revelaionfix$setHitCooldown"}
-        };
-
-        private final LivingEntity target;
-        private final int invulnerableTime;
-        private final int hurtTime;
-        private final int hurtDuration;
-        private final float lastHurt;
-        private final Map<Field, Object> fields = new HashMap<>();
-        private final Map<Method, Integer> cooldowns = new HashMap<>();
-
-        private SpecialInvulnerabilityState(LivingEntity target) {
-            this.target = target;
-            this.invulnerableTime = target.invulnerableTime;
-            this.hurtTime = target.hurtTime;
-            this.hurtDuration = target.hurtDuration;
-            this.lastHurt = target.lastHurt;
-
-            target.invulnerableTime = 0;
-            target.hurtTime = 0;
-            target.lastHurt = 0.0F;
-            for (String name : TIMER_FIELDS) {
-                Field field = findField(target.getClass(), name);
-                if (field == null || field.getType() != int.class) continue;
-                try {
-                    fields.put(field, field.get(target));
-                    field.setInt(target, 0);
-                } catch (Throwable ignored) {
-                }
-            }
-
-            // maxDamageTaken is a cap, not a generic timer. It is opened only
-            // for Goety's Apostle, whose class owns this exact field.
-            if (target.getClass().getName().toLowerCase().contains("apostle")) {
-                Field field = findField(target.getClass(), "maxDamageTaken");
-                if (field != null && (field.getType() == float.class || field.getType() == double.class)) {
-                    try {
-                        fields.put(field, field.get(target));
-                        if (field.getType() == float.class) field.setFloat(target, Float.MAX_VALUE);
-                        else field.setDouble(target, Double.MAX_VALUE);
-                    } catch (Throwable ignored) {
-                    }
-                }
-            }
-
-            for (String[] accessor : COOLDOWN_ACCESSORS) {
-                Method getter = findMethod(target.getClass(), accessor[0]);
-                Method setter = findMethod(target.getClass(), accessor[1], int.class);
-                if (getter == null || setter == null) continue;
-                try {
-                    Object value = getter.invoke(target);
-                    if (value instanceof Number number) {
-                        cooldowns.put(setter, number.intValue());
-                        setter.invoke(target, 0);
-                    }
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-
-        private void restore() {
-            target.invulnerableTime = invulnerableTime;
-            target.hurtTime = hurtTime;
-            target.hurtDuration = hurtDuration;
-            target.lastHurt = lastHurt;
-            for (Map.Entry<Field, Object> entry : fields.entrySet()) {
-                try {
-                    entry.getKey().set(target, entry.getValue());
-                } catch (Throwable ignored) {
-                }
-            }
-            for (Map.Entry<Method, Integer> entry : cooldowns.entrySet()) {
-                try {
-                    entry.getKey().invoke(target, entry.getValue());
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-
-        private static Field findField(Class<?> type, String name) {
-            for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-                try {
-                    Field field = current.getDeclaredField(name);
-                    field.setAccessible(true);
-                    return field;
-                } catch (NoSuchFieldException ignored) {
-                } catch (Throwable ignored) {
-                    return null;
-                }
-            }
-            return null;
-        }
-
-        private static Method findMethod(Class<?> type, String name, Class<?>... parameterTypes) {
-            for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-                try {
-                    Method method = current.getDeclaredMethod(name, parameterTypes);
-                    method.setAccessible(true);
-                    return method;
-                } catch (NoSuchMethodException ignored) {
-                } catch (Throwable ignored) {
-                    return null;
-                }
-            }
-            try {
-                Method method = type.getMethod(name, parameterTypes);
-                method.setAccessible(true);
-                return method;
-            } catch (Throwable ignored) {
-                return null;
-            }
-        }
-    }
 
     private StarCoronaCrystalEvents() {
     }
@@ -419,7 +291,7 @@ public final class StarCoronaCrystalEvents {
             AttributeModifier old = armor.getModifier(ARMOR_UUID);
             if (old != null) armor.removeModifier(old);
             if (has(player, 1)) {
-                double wornArmor = player.getArmorValue();
+                double wornArmor = getFourSlotArmorTotal(player);
                 armor.addTransientModifier(new AttributeModifier(ARMOR_UUID, "star_corona_armor",
                         wornArmor * 0.2D + 4.0D, AttributeModifier.Operation.ADDITION));
             }
@@ -536,7 +408,7 @@ public final class StarCoronaCrystalEvents {
         // Offensive title modifiers belong to the raw hit. For a Soul Heart
         // target they must be included before the 20-point cap and mitigation.
         if (soulHeartTarget && attacker instanceof LivingEntity livingAttacker
-                && !Boolean.TRUE.equals(BONUS_DAMAGE)
+                && !Boolean.TRUE.equals(BONUS_DAMAGE.get())
                 && !StarCoronaCurios.findEquipped(livingAttacker).isEmpty()) {
             applyOnHit(livingAttacker, target, source, direct, event);
         }
@@ -567,13 +439,13 @@ public final class StarCoronaCrystalEvents {
         if (target instanceof Player player && has(player, 1)) event.setAmount(event.getAmount() * 0.80F);
 
         if (target instanceof Player player && has(player, 11)
-                && player.getHealth() <= 0
+                && event.getAmount() >= player.getHealth()
                 && cooled(REVIVAL_SHIELD_UNTIL, player.getUUID(), now, 1200)) {
             event.setCanceled(true);
-            player.setHealth(Math.min(player.getMaxHealth(), player.getHealth() + player.getMaxHealth() * 0.5F));
+            player.setHealth(Math.min(player.getMaxHealth(), player.getMaxHealth() * 0.5F));
             player.setAbsorptionAmount(player.getMaxHealth());
-            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 300, 4));
-            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 300, 1));
+            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 4));
+            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 1));
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.0F, 1.0F);
             return;
@@ -587,7 +459,7 @@ public final class StarCoronaCrystalEvents {
             return;
         }
 
-        if (!soulHeartTarget && attacker instanceof LivingEntity livingAttacker && !Boolean.TRUE.equals(BONUS_DAMAGE)
+        if (!soulHeartTarget && attacker instanceof LivingEntity livingAttacker && !Boolean.TRUE.equals(BONUS_DAMAGE.get())
                 && !StarCoronaCurios.findEquipped(livingAttacker).isEmpty()) {
             applyOnHit(livingAttacker, target, source, direct, event);
         }
@@ -696,19 +568,19 @@ public final class StarCoronaCrystalEvents {
         // the bonus hit through the normal damage pipeline. Temporarily clear
         // vanilla and known mod-specific timers so a mod boss cannot discard
         // the nested hit. Restore the outer state afterwards.
-        SpecialInvulnerabilityState state = new SpecialInvulnerabilityState(target);
+        HurtGate state = new HurtGate(target);
         BONUS_DAMAGE.set(true);
         try {
             boolean accepted = target.hurt(source, amount);
 
-            // Apostle, external mod and similar bosses may reject the LIGHTNING_BOLT
+            // Some bosses may reject the LIGHTNING_BOLT
             // damage type outright. Retry with an attacker-owned source so the
             // title's bonus damage is not silently lost to that hard-coded
             // source immunity. Other damage types keep their original source.
             if (!accepted && source.is(DamageTypes.LIGHTNING_BOLT)
                     && attacker != null && target.isAlive()) {
                 state.restore();
-                SpecialInvulnerabilityState fallbackState = new SpecialInvulnerabilityState(target);
+                HurtGate fallbackState = new HurtGate(target);
                 try {
                     DamageSource fallback = attacker instanceof Player player
                             ? target.damageSources().playerAttack(player)
@@ -778,7 +650,7 @@ public final class StarCoronaCrystalEvents {
             BOW_USE_TICKS.put(player.getUUID(), 0);
             LONG_CHARGE_READY.put(player.getUUID(), false);
         }
-        if (event.getItem().getItem() instanceof BowItem && has(player, 10)) {
+        if (isChargeWeapon(event.getItem()) && has(player, 10)) {
             BOW_ACCELERATION_TICKS.computeIfAbsent(player.level(), level -> new HashMap<>())
                     .put(player.getUUID(), 0);
         }
@@ -803,16 +675,9 @@ public final class StarCoronaCrystalEvents {
                 }
             }
         }
-        // 原版每 tick 会自动减少 1 tick；每两个使用 tick 额外减少 1 tick，
-        // 平均蓄力速度为原来的 1.5 倍。只做单调递减，不重写总 duration，避免蓄力状态重置。
-        if ((stack.getItem() instanceof BowItem || stack.getItem() instanceof CrossbowItem)
-                && has(player, 10)) {
-            Map<UUID, Integer> progress = BOW_ACCELERATION_TICKS.computeIfAbsent(
-                    player.level(), level -> new HashMap<>());
-            int accelerationTick = progress.merge(player.getUUID(), 1, Integer::sum);
-            if (accelerationTick % 2 == 0) {
-                event.setDuration(Math.max(0, event.getDuration() - 1));
-            }
+        // 集束火箭：任意蓄力武器每 tick 额外减少 1 tick 剩余时长（总蓄力时间减半 / 速度加快 50%）。
+        if (isChargeWeapon(stack) && has(player, 10)) {
+            event.setDuration(Math.max(0, event.getDuration() - 1));
         }
         if (stack.getItem() instanceof CrossbowItem) {
             CROSSBOW_USE_TICKS.computeIfAbsent(player.level(), level -> new HashMap<>())
@@ -860,7 +725,8 @@ public final class StarCoronaCrystalEvents {
         if (event.getLevel().isClientSide || !(event.getEntity() instanceof Projectile projectile)) return;
         if (!(projectile.getOwner() instanceof LivingEntity owner)) return;
         UUID id = owner.getUUID();
-        if (has(owner, 7) && takePending(FOCUS_PENDING, id)) {
+        if (has(owner, 7) && ((projectile instanceof AbstractArrow arrow && arrow.shotFromCrossbow())
+                || takePending(FOCUS_PENDING, id))) {
             projectile.setDeltaMovement(projectile.getDeltaMovement().scale(1.5D));
             projectile.getPersistentData().putBoolean(FOCUS_PROJECTILE, true);
         }
@@ -884,22 +750,63 @@ public final class StarCoronaCrystalEvents {
         return true;
     }
 
+    private static double getFourSlotArmorTotal(Player player) {
+        double total = 0.0D;
+        net.minecraft.world.entity.EquipmentSlot[] slots = {
+                net.minecraft.world.entity.EquipmentSlot.HEAD,
+                net.minecraft.world.entity.EquipmentSlot.CHEST,
+                net.minecraft.world.entity.EquipmentSlot.LEGS,
+                net.minecraft.world.entity.EquipmentSlot.FEET
+        };
+        for (net.minecraft.world.entity.EquipmentSlot slot : slots) {
+            ItemStack stack = player.getItemBySlot(slot);
+            if (stack.isEmpty()) continue;
+            for (AttributeModifier mod : stack.getAttributeModifiers(slot).get(Attributes.ARMOR)) {
+                if (mod.getOperation() == AttributeModifier.Operation.ADDITION) {
+                    total += mod.getAmount();
+                }
+            }
+        }
+        return Math.max(0.0D, total);
+    }
+
+    private static boolean isChargeWeapon(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        net.minecraft.world.item.UseAnim anim = stack.getUseAnimation();
+        return stack.getItem() instanceof BowItem
+                || stack.getItem() instanceof CrossbowItem
+                || stack.getItem() instanceof net.minecraft.world.item.TridentItem
+                || anim == net.minecraft.world.item.UseAnim.BOW
+                || anim == net.minecraft.world.item.UseAnim.CROSSBOW
+                || anim == net.minecraft.world.item.UseAnim.SPEAR;
+    }
+
     private static void teleportToRespawn(Player player) {
         if (!(player instanceof ServerPlayer serverPlayer) || serverPlayer.getServer() == null) return;
         BlockPos respawn = serverPlayer.getRespawnPosition();
         net.minecraft.resources.ResourceKey<Level> dimension = serverPlayer.getRespawnDimension();
         ServerLevel destination = serverPlayer.getServer().getLevel(dimension);
         if (destination == null) destination = serverPlayer.serverLevel();
-        if (respawn == null) respawn = destination.getSharedSpawnPos();
-        BlockPos safe = destination.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, respawn);
+        Vec3 targetPos = null;
+        if (respawn != null) {
+            targetPos = Player.findRespawnPositionAndUseSpawnBlock(
+                    destination, respawn, serverPlayer.getRespawnAngle(),
+                    serverPlayer.isRespawnForced(), true).orElse(null);
+        }
+        if (targetPos == null) {
+            BlockPos fallback = respawn != null ? respawn : destination.getSharedSpawnPos();
+            BlockPos safe = destination.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fallback);
+            targetPos = new Vec3(safe.getX() + 0.5D, safe.getY(), safe.getZ() + 0.5D);
+        }
         Vec3 from = serverPlayer.position();
-        serverPlayer.teleportTo(destination, safe.getX() + 0.5D, safe.getY(), safe.getZ() + 0.5D,
-                serverPlayer.getYRot(), serverPlayer.getXRot());
-        destination.sendParticles(ParticleTypes.PORTAL, from.x, from.y + 1.0D, from.z,
+        serverPlayer.serverLevel().sendParticles(ParticleTypes.PORTAL, from.x, from.y + 1.0D, from.z,
                 24, 0.3D, 0.6D, 0.3D, 0.2D);
-        destination.sendParticles(ParticleTypes.PORTAL, safe.getX() + 0.5D, safe.getY() + 1.0D,
-                safe.getZ() + 0.5D, 24, 0.3D, 0.6D, 0.3D, 0.2D);
-        destination.playSound(null, safe, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.0F);
+        serverPlayer.teleportTo(destination, targetPos.x, targetPos.y, targetPos.z,
+                serverPlayer.getYRot(), serverPlayer.getXRot());
+        destination.sendParticles(ParticleTypes.PORTAL, targetPos.x, targetPos.y + 1.0D,
+                targetPos.z, 24, 0.3D, 0.6D, 0.3D, 0.2D);
+        destination.playSound(null, targetPos.x, targetPos.y, targetPos.z,
+                SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 
     private static void summonAllays(Player owner, ServerLevel level) {
@@ -910,7 +817,7 @@ public final class StarCoronaCrystalEvents {
                     owner.getYRot(), 0.0F);
             allay.setPersistenceRequired();
             allay.getPersistentData().putUUID(SERVANT_OWNER, owner.getUUID());
-            allay.getPersistentData().putLong(SERVANT_EXPIRE, level.getGameTime() + 900L);
+            allay.getPersistentData().putLong(SERVANT_EXPIRE, level.getGameTime() + 600L);
             maintainAllayStats(allay);
             allay.setHealth(allay.getMaxHealth());
             level.addFreshEntity(allay);

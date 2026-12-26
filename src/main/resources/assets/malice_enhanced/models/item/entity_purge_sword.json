@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "malice_enhanced:item/entity_purge_sword"
+  }
+}

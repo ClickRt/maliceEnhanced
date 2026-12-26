@@ -24,5 +24,6 @@ public class WeaponRegistries {
         ModCreativeTab.TABS.register(eventBus);
         EFFECTS.register(eventBus);
         MENUS.register(eventBus);
+        IronSpellsCompat.register(eventBus);
     }
 }

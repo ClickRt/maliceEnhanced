@@ -21,12 +21,18 @@ public class SoulSwordClientSetup {
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(WeaponEntities.SOUL_BOW_ARROW.get(), SoulBowArrowRenderer::new);
+        // 注：单头箭与灵魂黑洞的渲染器分别由 SingleHeadArrowClient / SoulBlackHoleEntityClient
+        // 注册，重复注册会抛 IllegalArgumentException，这里不要加。
     }
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             ItemProperties.register(WeaponItems.SOUL_SWORD.get(),
+                    ResourceLocation.withDefaultNamespace("blocking"),
+                    (stack, level, entity, seed) ->
+                            entity != null && entity.isUsingItem() && entity.getUseItem() == stack ? 1.0F : 0.0F);
+            ItemProperties.register(WeaponItems.SOUL_SWORD_NIDUS.get(),
                     ResourceLocation.withDefaultNamespace("blocking"),
                     (stack, level, entity, seed) ->
                             entity != null && entity.isUsingItem() && entity.getUseItem() == stack ? 1.0F : 0.0F);
@@ -46,6 +52,16 @@ public class SoulSwordClientSetup {
                             entity != null && entity.isUsingItem() && entity.getUseItem() == stack ? 1.0F : 0.0F);
             MenuScreens.register(WeaponRegistries.STAR_CORONA_CRYSTAL.get(), StarCoronaCrystalScreen::new);
         });
+    }
+
+    /** 灵魂护甲：给玩家皮肤渲染器与盔甲架挂上自绘护甲层。 */
+    @SubscribeEvent
+    public static void onAddLayers(net.minecraftforge.client.event.EntityRenderersEvent.AddLayers event) {
+        for (String skin : event.getSkins()) {
+            weapon.client.SoulArmorRenderLayer.attachLazily(event.getSkin(skin));
+        }
+        weapon.client.SoulArmorRenderLayer.attachLazily(
+                event.getRenderer(net.minecraft.world.entity.EntityType.ARMOR_STAND));
     }
 
     @SubscribeEvent

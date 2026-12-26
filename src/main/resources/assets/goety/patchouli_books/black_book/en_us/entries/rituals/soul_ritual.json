@@ -10,25 +10,71 @@
     },
     {
       "type": "patchouli:image",
-      "images": ["malice_enhanced:textures/gui/entries/soul_ritual.png"],
+      "images": [
+        "malice_enhanced:textures/gui/entries/soul_ritual.png"
+      ],
       "border": true,
       "text": "An example of a properly built ritual."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "malice_enhanced:soul_sword_nidus_ritual"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "To kindle the $(item)Soul-Kindling Blade$() — the transitional embryo of the Soul Blue Sword — place a $(item)Netherite Sword$() at the altar's center as the activation item, with these around it: $(li)three Wither Skeleton Skulls $(li)one Nether Star carrying any Wither title $(li)one Totem of Undying $(li)one Soul Lantern $(li)one Echo Shard $(li)one Ender Pearl $(li)one Enchanted Book of Pure Malice, any level $(br)Soul energy: $(li)333 per second $(li)lasting 30 seconds $(li)9,990 in total"
     },
     {
       "type": "goety:ritual",
       "recipe": "malice_enhanced:soul_sword_ritual"
     },
     {
+      "type": "patchouli:text",
+      "text": "The $(item)Soul-Kindling Blade$() is a proper, ordinary-grade embryo: 12 attack damage plus a fixed 6-point soul write per hit, 1.6 attack speed, +1 entity reach, 25 enchantability, 6666 durability; holding right-click blocks, halving incoming damage and nullifying projectiles (no tap-AOE); in the main hand it grants +100% spell power, +200 max mana and 50% spell cooldown reduction. Once kindled, set it at the altar's center, ring it with the same swords and soul materials as before, and it $(bold)ascends into the Soul Blue Sword$() — except that the $(item)Wooden Sword$() slot now takes a $(item)Soul Star$(), the Nether Star dropped by the Undefined Wither."
+    },
+    {
       "type": "goety:ritual",
       "recipe": "malice_enhanced:soul_bow_ritual"
     },
     {
-      "type": "patchouli:text",
-      "text": "The ritual must be performed in the $(item)Nether$(). Place a $(item)Soul Heart$() on the Dark Altar to forge the sword, or a $(item)Hunter's Bow$() to forge the bow. After activating it, a nearby $(bold)Apostle must be sacrificed$() before the ritual timer starts ticking."
+      "type": "goety:ritual",
+      "recipe": "malice_enhanced:soul_pixel_pickaxe_ritual"
     },
     {
       "type": "patchouli:text",
-      "text": "Soul energy is drained from the $(item)Cursed Cage$() directly beneath the altar during the ritual: $(li)5,000 per second $(li)lasting 20 seconds $(li)100,000 in total $(br)$(bold)This cost is absolute; no amount of “Soul Discount” equipment will reduce it."
+      "text": "To forge the $(item)Soul Pixel Pickaxe$(), set a $(item)Soul Star$() — the Undefined Wither's drop — at the altar's center; around it lay $(li)all six pickaxe tiers (wood, stone, golden, iron, diamond, netherite) $(li)plus a Potion of Transformation, a Ring of Want, a Pure Malice V enchanted book, Ectoplasm, a Totem of Undying and a Forbidden Scroll. The pickaxe has mining level 999, efficiency 666, enchantability 100 and unbreaking durability; its melee hits add overwhelming soul damage; it can mine hardness -1 blocks such as bedrock, which then always drop; and $(bold)sneak + right-click$() swaps freely, without cooldown, between Fortune X and Silk Touch."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "malice_enhanced:entity_purge_sword_ritual"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "To forge the $(item)Entity Purge Blade$(), place a $(item)command block$() at the altar's center as the activation item, ringed by: $(li)a Netherite Sword, an Ender Eye, a Chorus Fruit, a Beacon, a Totem of Undying, an Enchanted Golden Apple, Ectoplasm and a Forbidden Scroll. This blade is a debugging weapon: $(bold)right-click$() fires a 128-block purge ray that force-erases every entity it directly hits (entire riding stacks included); a left-click hit erases just as instantly. Players, tamed pets and the Star Corona's allay servants are protected from accidental deletion."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "malice_enhanced:star_corona_crystal_ritual"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The $(item)Star Corona Crystal$() is forged through a $(bold)forge-type$() ritual: place a $(item)Withered Manuscript$() at the altar's center, ringed by $(li)four Magic Fabrics, one Concentrated Emerald, one Ectoplasm and three Soul Lanterns. This rite $(bold)needs neither the Nether soul structure nor an apostle sacrifice$(). Right-click the crystal to open its inner corona and socket the thirteen titled Nether Stars — every title's effect then rides along at once."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "malice_enhanced:summon_ultimate_wither"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "This is a $(bold)summoning$() (sabbath) ritual: with a Nether Star carrying the $(item)thirteenth title, Doomsday Fire$(), as the activation item, and $(li)the twelve title stars — from Particle Aegis to Ball Lightning — ringing the altar, you summon the $(bold)Undefined Wither$() itself. No sacrifice is required; the ritual itself is the declaration of war."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Soul-type rituals$() (Soul-Kindling Blade, Soul Blue Sword, Astral Soul Bow, Soul Pixel Pickaxe, Entity Purge Blade) must be performed in the $(item)Nether$(), with the altar built to the structure shown at the start of this chapter; their activation items, in order: $(li)Netherite Sword $(li)Soul-Kindling Blade $(li)Hunter's Bow $(li)Soul Star $(li)command block. After right-clicking to start, a nearby $(bold)Apostle must be sacrificed$() before the ritual timer begins. The Star Corona Crystal (forge) and the Undefined Wither (summoning) ask for no sacrifice."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Soul energy is drained from the $(item)Cursed Cage$() directly beneath the altar during the ritual: $(li)Soul-Kindling Blade: 333/s for 30s — 9,990 total $(li)Soul Blue Sword, Astral Soul Bow, Soul Pixel Pickaxe: 5,000/s for 20s — 100,000 total $(li)Entity Purge Blade: 8,888/s for 40s — 355,520 total $(li)Star Corona Crystal: 100/s for 30s — 3,000 total $(li)Undefined Wither summoning: 1,111/s for 20s — 22,220 total $(br)$(bold)All of these costs are absolute; no “Soul Discount” equipment will reduce them."
     }
   ]
 }

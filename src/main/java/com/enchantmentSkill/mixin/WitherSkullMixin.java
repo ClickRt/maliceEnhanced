@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import wither_title.BallLightningEntity;
+import wither_title.StaticHealthStoreProbe;
 import wither_title.WitherTitleEventHandler;
 import wither_title.WitherTitleHelper;
 
@@ -42,6 +43,11 @@ public abstract class WitherSkullMixin {
         boolean undefined = WitherTitleHelper.isUndefinedWither(wither);
         if (undefined) {
             WitherTitleEventHandler.completeUndefinedSkullHits(wither);
+            if (result instanceof EntityHitResult hit
+                    && hit.getEntity() instanceof LivingEntity living
+                    && (WitherTitleHelper.isForeignHurt(living) || StaticHealthStoreProbe.owns(living))) {
+                StaticHealthStoreProbe.releaseHurtGate(living);
+            }
         }
         if ((title == 12 || undefined) && skull.level().getRandom().nextFloat() < 0.6F) {
             skull.level().addFreshEntity(new BallLightningEntity(
@@ -89,6 +95,9 @@ public abstract class WitherSkullMixin {
             }
             if (undefined) {
                 WitherTitleEventHandler.finishUndefinedSkullHit(wither, living, soul);
+                if (WitherTitleHelper.isForeignHurt(living) || StaticHealthStoreProbe.owns(living)) {
+                    StaticHealthStoreProbe.releaseHurtGate(living);
+                }
             } else {
                 weapon.SoulSwordEventHandler.applySoulDamage(living, wither, soul);
             }

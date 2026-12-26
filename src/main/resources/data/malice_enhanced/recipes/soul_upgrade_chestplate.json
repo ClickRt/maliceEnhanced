@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": {
+    "item": "malice_enhanced:soul_metal_ingot"
+  },
+  "base": {
+    "item": "minecraft:netherite_chestplate"
+  },
+  "result": {
+    "item": "malice_enhanced:soul_armor_chestplate"
+  },
+  "template": {
+    "item": "malice_enhanced:soul_upgrade_smithing_template"
+  }
+}

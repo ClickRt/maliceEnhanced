@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#malice_enhanced:soul_focus",
+      "required": false
+    }
+  ]
+}

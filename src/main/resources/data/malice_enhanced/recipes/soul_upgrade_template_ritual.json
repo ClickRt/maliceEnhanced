@@ -1,0 +1,20 @@
+{
+  "conditions": [{ "type": "forge:mod_loaded", "modid": "goety" }],
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "craftType": "forge",
+  "activation_item": {
+    "item": "minecraft:netherite_upgrade_smithing_template"
+  },
+  "soulCost": 400,
+  "duration": 5,
+  "ingredients": [
+    { "item": "malice_enhanced:soul_metal_ingot" },
+    { "item": "goety:unholy_blood" },
+    { "item": "goety:unholy_fabric" },
+    { "item": "goety:dark_ingot" }
+  ],
+  "result": {
+    "item": "malice_enhanced:soul_upgrade_smithing_template"
+  }
+}

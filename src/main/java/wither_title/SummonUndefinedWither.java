@@ -15,7 +15,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.PushReaction;
 
 /**
- * 祭坛召唤 ? 凋灵 ? 时的动画实体，类似 Goety 的 SummonApostle。
+ * 祭坛召唤 ? 凋灵 ? 时的动画实体。
  * 在 10 秒内播放粒子旋转动画，结束后生成真正的未定义凋灵。
  */
 public class SummonUndefinedWither extends Entity {

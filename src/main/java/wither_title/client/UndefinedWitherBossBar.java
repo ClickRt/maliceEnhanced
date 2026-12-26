@@ -140,11 +140,7 @@ public final class UndefinedWitherBossBar {
     private UndefinedWitherBossBar() {
     }
 
-    /**
-     * HIGHEST + receiveCanceled：即使 enhanced_boss_bars 这类 mod 抢先取消事件
-     * （守卫 Mixin 缺席/对方更新出新的接管路径时），我们的血条也一定渲染，
-     * 且绘制发生在它之后，直接压在它的贴图上面。
-     */
+    /** 在 Forge 血条事件中绘制本模组的未定义凋灵血条。 */
     @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
     public static void onBossBar(CustomizeGuiOverlayEvent.BossEventProgress event) {
         if (!isUndefinedWitherBar(event.getBossEvent().getName())) return;

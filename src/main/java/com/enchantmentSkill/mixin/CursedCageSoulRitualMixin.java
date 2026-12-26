@@ -15,9 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * 灵魂仪式的诅咒牢笼"绝对扣魂"。
- * RevelationFix 的 GoetyClassNodeProcessor 会在运行时用 ASM 把
- * SEHelper.decreaseSESouls 替换为带 SOUL_DECREASE_EFFICIENCY 属性折扣的实现，
- * 导致穿"灵魂折扣"装备的玩家仪式消耗被打折。
+ * 灵魂仪式按配方指定的数量扣除能量。
  * 当上方祭坛正在运行 soul_ritual 配方时，直接调用能力值
  * ISoulEnergy.decreaseSE（未被打补丁），保证 5000/s × 20s = 100,000 绝对消耗。
  * 其余路径（牢笼内 ITotem 物品的 NBT 扣减）本就是绝对数值，不拦截。

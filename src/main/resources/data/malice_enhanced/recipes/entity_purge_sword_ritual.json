@@ -1,0 +1,44 @@
+{
+  "conditions": [{ "type": "forge:mod_loaded", "modid": "goety" }],
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "craftType": "soul_ritual",
+  "activation_item": {
+    "item": "minecraft:command_block"
+  },
+  "soulCost": 8888,
+  "duration": 40,
+  "entity_to_sacrifice": {
+    "tag": "malice_enhanced:soul_ritual_sacrifice",
+    "display_name": "entity.goety.apostle"
+  },
+  "ingredients": [
+    {
+      "item": "minecraft:netherite_sword"
+    },
+    {
+      "item": "minecraft:ender_eye"
+    },
+    {
+      "item": "minecraft:chorus_fruit"
+    },
+    {
+      "item": "minecraft:beacon"
+    },
+    {
+      "item": "minecraft:totem_of_undying"
+    },
+    {
+      "item": "minecraft:enchanted_golden_apple"
+    },
+    {
+      "item": "goety:ectoplasm"
+    },
+    {
+      "item": "goety:forbidden_scroll"
+    }
+  ],
+  "result": {
+    "item": "malice_enhanced:entity_purge_sword"
+  }
+}

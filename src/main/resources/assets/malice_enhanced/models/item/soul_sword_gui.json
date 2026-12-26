@@ -2,6 +2,7 @@
   "parent": "minecraft:item/generated",
   "gui_light": "front",
   "textures": {
-    "layer0": "malice_enhanced:item/soul_sword_gui"
+    "layer0": "malice_enhanced:item/soul_sword_gui",
+    "layer1": "malice_enhanced:item/soul_sword_gui_glow"
   }
 }

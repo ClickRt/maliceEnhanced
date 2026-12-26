@@ -24,7 +24,7 @@ public class StarCoronaBeamEntity extends Entity {
     private static final EntityDataAccessor<Optional<UUID>> OWNER_ID =
             SynchedEntityData.defineId(StarCoronaBeamEntity.class, EntityDataSerializers.OPTIONAL_UUID);
 
-    private int lifetime = 900;
+    private int lifetime = 600;
 
     public StarCoronaBeamEntity(EntityType<? extends StarCoronaBeamEntity> type, Level level) {
         super(type, level);

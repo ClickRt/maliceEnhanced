@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "malice_enhanced:item/soul_pixel_pickaxe"
+  }
+}

@@ -52,6 +52,9 @@ public abstract class AbstractHurtingProjectileMixin {
     private void witherTitle$skullTick(CallbackInfo ci) {
         if (!((Object) this instanceof WitherSkull skull)) return;
         if (!(skull.level() instanceof ServerLevel serverLevel)) return;
+        // 半血新星演出的环绕骷髅：位置/释放由 WitherPhaseNova 全权驱动
+        wither_title.WitherPhaseNova.tickSkull(skull, serverLevel);
+        if (skull.isRemoved()) return;
         CompoundTag data = skull.getPersistentData();
         boolean seeking = WitherTitleHelper.isSeekingSkull(skull);
         boolean title7 = !seeking && skull.getOwner() instanceof WitherBoss owner

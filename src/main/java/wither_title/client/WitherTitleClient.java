@@ -20,6 +20,8 @@ public final class WitherTitleClient {
         event.registerEntityRenderer(WitherTitleEntities.UNDEFINED_WITHER_SERVANT.get(), WitherSkeletonRenderer::new);
         // 悦灵仆从：外观同原版悦灵，但手持弓缩小渲染
         event.registerEntityRenderer(WitherTitleEntities.STAR_CORONA_SERVANT_ALLAY.get(), StarCoronaServantAllayRenderer::new);
+        // 凋灵演出：环/霜/雷圈/护壳四合一的自绘实体
+        event.registerEntityRenderer(WitherTitleEntities.WITHER_SHOW_EFFECT.get(), WitherShowEffectRenderer::new);
         // 覆盖原版凋灵渲染器：未定义凋灵用幽蓝护甲/无敌期贴图，其余凋灵行为不变
         event.registerEntityRenderer(EntityType.WITHER, UndefinedWitherRenderer::new);
     }

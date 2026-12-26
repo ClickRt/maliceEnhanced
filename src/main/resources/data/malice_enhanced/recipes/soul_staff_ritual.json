@@ -1,0 +1,32 @@
+{
+  "conditions": [{ "type": "forge:mod_loaded", "modid": "goety" }],
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "craftType": "soul_ritual",
+  "activation_item": {
+    "item": "goety:nameless_staff"
+  },
+  "soulCost": 3333,
+  "duration": 30,
+  "entity_to_sacrifice": {
+    "tag": "malice_enhanced:soul_ritual_sacrifice",
+    "display_name": "entity.goety.apostle"
+  },
+  "ingredients": [
+    { "type": "malice_enhanced:entitled_nether_star" },
+    { "type": "malice_enhanced:entitled_nether_star" },
+    { "item": "goety:shadow_essence" },
+    { "item": "goety:ring_of_want" },
+    { "item": "goety:void_bottle" },
+    { "item": "minecraft:gold_ingot" },
+    { "item": "minecraft:netherite_ingot" },
+    { "item": "goety:dark_ingot" },
+    { "item": "malice_enhanced:soul_metal_ingot" },
+    { "item": "minecraft:totem_of_undying" },
+    { "item": "goety:unholy_blood" },
+    { "item": "goety:ectoplasm" }
+  ],
+  "result": {
+    "item": "malice_enhanced:soul_staff"
+  }
+}

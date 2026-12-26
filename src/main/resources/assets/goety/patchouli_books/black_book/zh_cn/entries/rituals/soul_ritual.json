@@ -10,25 +10,71 @@
     },
     {
       "type": "patchouli:image",
-      "images": ["malice_enhanced:textures/gui/entries/soul_ritual.png"],
+      "images": [
+        "malice_enhanced:textures/gui/entries/soul_ritual.png"
+      ],
       "border": true,
       "text": "一个正确摆放仪式的例子."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "malice_enhanced:soul_sword_nidus_ritual"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "锻$(item)启魂之剑$()——无垠长魂之剑的过渡之胚——时，将$(item)下界合金剑$()放在祭坛正中作为激活材料，周边摆放：$(li)三个凋灵骷髅头 $(li)一枚带任意头衔的下界之星 $(li)一个不死图腾 $(li)一个灵魂灯笼 $(li)一个回响碎片 $(li)一颗末影珍珠 $(li)一本任意等级的纯粹恶意附魔书 $(br)灵魂能量：$(li)每秒消耗 333 点 $(li)持续 30 秒 $(li)总计 9,990 点"
     },
     {
       "type": "goety:ritual",
       "recipe": "malice_enhanced:soul_sword_ritual"
     },
     {
+      "type": "patchouli:text",
+      "text": "启魂之剑是$(bold)正常剑档位的胚剑$()：攻击伤害 12、每刀附 6 点灵魂直写、攻速 1.6、实体触及 +1、附魔价值 25、耐久 6666；长按右键格挡可减免 50% 伤害并免疫弹射物（没有右键的范围 AOE）；主手时法术强度 +100%、最大法力 +200、法术冷却缩减 50%。把它放到祭坛正中，周围摆上原有的诸剑与灵魂材料，即可$(bold)升锻为无垠长魂之剑$()；只是原本$(item)木剑$()那一格，如今要换成击杀未定义凋灵掉落的$(item)灵魂之星$()。"
+    },
+    {
       "type": "goety:ritual",
       "recipe": "malice_enhanced:soul_bow_ritual"
     },
     {
-      "type": "patchouli:text",
-      "text": "仪式必须在$(item)下界$()中进行。锻剑时将$(item)灵魂之心$()放置在黑暗祭坛上；锻弓时则放置$(item)猎人之弓$()。右键启动后，还需在祭坛附近$(bold)献祭一只使徒$()，仪式的计时才会开始。"
+      "type": "goety:ritual",
+      "recipe": "malice_enhanced:soul_pixel_pickaxe_ritual"
     },
     {
       "type": "patchouli:text",
-      "text": "灵魂能量会在仪式期间从祭坛正下方的$(item)诅咒牢笼$()中扣除: $(li)每秒消耗 5,000 点 $(li)持续 20 秒 $(li)总计消耗 100,000 点 $(br)$(bold)该消耗为绝对数值, 任何“灵魂折扣”装备都不会使其减少."
+      "text": "锻$(item)魂像素之镐$()时，将击杀未定义凋灵掉落的$(item)灵魂之星$()放在祭坛正中，周边依次摆上：$(li)木、石、金、铁、钻石、下界合金六档镐子 $(li)万灵药、渴望戒指、纯粹恶意 V 附魔书、灵质、不死图腾与禁书卷轴。镐子挖掘等级 999、效率 666、附魔价值 100、耐久无限，近战命中附加海量灵魂伤害；它能凿碎基岩等硬度 -1 的方块并必定掉落；$(bold)潜行 + 右键$()可在时运 X 与精准采集之间无冷却自由切换。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "malice_enhanced:entity_purge_sword_ritual"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "锻$(item)实体清除剑$()时，将$(item)命令方块$()放在祭坛正中作为激活材料，周边摆上：$(li)下界合金剑、末影之眼、紫颂果、信标、不死图腾、附魔金苹果、灵质与禁书卷轴。此剑是调试性质的武器：$(bold)右键$()发射 128 格清除射线，把视线直接命中的实体（连同整个骑乘栈）强行抹除，左键命中同样即时抹除；玩家、驯服宠物与星冕悦灵仆从受保护，不会被误删。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "malice_enhanced:star_corona_crystal_ritual"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(item)星冕宝晶$()走$(bold)锻造类$()仪式：祭坛正中放$(item)凋零手稿$()，周边摆上 $(li)四块魔法布料、一颗浓缩绿宝石、一份灵质与三盏灵魂灯笼。这类仪式$(bold)不要求下界的灵魂结构，也无需献祭使徒$()。右键宝晶打开冕内之境，放入一至十三号头衔的下界之星，即可同时携带对应的全部头衔效果。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "malice_enhanced:summon_ultimate_wither"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "这是一场$(bold)召唤类$()（安息）仪式：以带$(item)十三号头衔「末日炎爆」$()的下界之星作激活材料，周围摆上从一号「粒子护盾」到十二号「球状闪电」的$(li)十二枚头衔之星$()，即可召唤出$(bold)未定义凋灵$()。无需献祭，仪式本身即是开战。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)灵魂类仪式$()（启魂之剑、无垠长魂之剑、浩瀚星魂之弓、魂像素之镐、实体清除剑）必须在$(item)下界$()中进行，并按本章开头的结构筑起祭坛；祭坛正中的激活材料依次为：$(li)下界合金剑 $(li)启魂之剑 $(li)猎人之弓 $(li)灵魂之星 $(li)命令方块。右键启动后，还需在祭坛附近$(bold)献祭一只使徒$()，仪式的计时才会开始。星冕宝晶（锻造类）与未定义凋灵（召唤类）不要求献祭。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "灵魂能量会在仪式期间从祭坛正下方的$(item)诅咒牢笼$()中扣除: $(li)启魂之剑：每秒 333 点 × 30 秒，共 9,990 点 $(li)无垠长魂之剑、浩瀚星魂之弓、魂像素之镐：每秒 5,000 点 × 20 秒，共 100,000 点 $(li)实体清除剑：每秒 8,888 点 × 40 秒，共 355,520 点 $(li)星冕宝晶：每秒 100 点 × 30 秒，共 3,000 点 $(li)召唤未定义凋灵：每秒 1,111 点 × 20 秒，共 22,220 点 $(br)$(bold)以上消耗均为绝对数值, 任何“灵魂折扣”装备都不会使其减少."
     }
   ]
 }

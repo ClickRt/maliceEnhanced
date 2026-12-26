@@ -1,11 +1,10 @@
 {
+  "conditions": [{ "type": "forge:mod_loaded", "modid": "goety" }],
   "type": "goety:ritual",
   "ritual_type": "goety:craft",
   "craftType": "soul_ritual",
   "activation_item": {
-    "type": "forge:partial_nbt",
-    "item": "minecraft:nether_star",
-    "nbt": "{\"malice_enhanced:undefined_wither\": 1b}"
+    "item": "malice_enhanced:soul_sword_nidus"
   },
   "soulCost": 5000,
   "duration": 20,
@@ -15,7 +14,9 @@
   },
   "ingredients": [
     {
-      "item": "minecraft:wooden_sword"
+      "type": "forge:partial_nbt",
+      "item": "minecraft:nether_star",
+      "nbt": "{\"malice_enhanced:undefined_wither\": 1b}"
     },
     {
       "item": "minecraft:stone_sword"

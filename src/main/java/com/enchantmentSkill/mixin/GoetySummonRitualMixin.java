@@ -18,7 +18,7 @@ import wither_title.WitherTitleEntities;
 
 /**
  * 祭坛召唤 ? 凋灵 ? 时，将 WitherBoss 替换为 SummonUndefinedWither 动画实体。
- * 类似 Goety 的 SummonApostle 机制：
+ * 仪式触发流程：
  * 1. 先召唤一个不可见的动画实体（SummonUndefinedWither）
  * 2. 该实体播放 10 秒粒子旋转动画（灵魂沙 + 灵魂火 + 哭泣黑曜石粒子）
  * 3. 动画结束后，生成真正的未定义凋灵并添加 undefined_wither 标签
@@ -39,7 +39,7 @@ public abstract class GoetySummonRitualMixin {
         RitualRecipe recipe = ((SummonRitual) (Object) this).getRecipe();
         if (recipe == null || recipe.getEntityToSummon() != EntityType.WITHER) return;
 
-        // 替换为召唤动画实体（类似 SummonApostle 的机制）
+        // 替换为召唤动画实体
         // 它不是 LivingEntity，因此 finish() 会走 else 分支设置位置并 spawnEntity
         // 该实体将播放 10 秒粒子动画，然后生成真正的 ? 凋灵 ?
         cir.setReturnValue(new SummonUndefinedWither(WitherTitleEntities.SUMMON_UNDEFINED_WITHER.get(), world));

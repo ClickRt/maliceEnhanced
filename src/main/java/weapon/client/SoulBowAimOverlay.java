@@ -82,7 +82,10 @@ public final class SoulBowAimOverlay implements IGuiOverlay {
         float centerX = width / 2.0F;
         float centerY = height / 2.0F;
 
-        drawRing(graphics, centerX, centerY, time);
+        // 单头模式换用 SoulBowChargeOverlay 的蓄力环，这里不再画三连发准星环
+        if (!SoulBowItem.isSingleHeadMode(stack)) {
+            drawRing(graphics, centerX, centerY, time);
+        }
         drawMarkers(mc, player, graphics, view, projection, centerX, centerY, width, height);
     }
 

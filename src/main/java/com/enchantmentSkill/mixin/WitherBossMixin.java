@@ -43,6 +43,9 @@ public abstract class WitherBossMixin {
         wither.getEntityData().define(WitherTitleHelper.UNDEFINED_FINAL_SKILL, false);
         wither.getEntityData().define(WitherTitleHelper.UNDEFINED_DEATH_TIME, WitherTitleHelper.UNDEFINED_FINAL_TOTAL_TICKS);
         wither.getEntityData().define(WitherTitleHelper.DIVE_GHOST, false);
+        // 演出层倒计时（瞬移残余闪光 / 半血护壳）
+        wither.getEntityData().define(WitherTitleHelper.BLINK_TICKS, 0);
+        wither.getEntityData().define(WitherTitleHelper.PHASE_TICKS, 0);
     }
 
     @Inject(method = "<init>(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V", at = @At("TAIL"))
@@ -90,8 +93,18 @@ public abstract class WitherBossMixin {
     private void witherTitle$refreshBossBarName(CallbackInfo ci) {
         WitherBoss wither = (WitherBoss) (Object) this;
         if (!WitherTitleHelper.isUndefinedWither(wither)) return;
-        ((WitherBossBossBarAccessor) wither).shatter$getBossEvent()
-                .setName(WitherTitleHelper.getUndefinedDisplayName());
+        net.minecraft.server.level.ServerBossEvent bossEvent =
+                ((WitherBossBossBarAccessor) wither).shatter$getBossEvent();
+        bossEvent.setName(WitherTitleHelper.getUndefinedDisplayName());
+        // 原版刚用 getHealth()/getMaxHealth() 设过进度；getHealth() 会被外部改写
+        // （外部血量偏移或直接字段写入），血条会跟着来回跳。
+        // 召唤蓄力阶段保留原版进度，其余时间直接按真血账本覆盖。
+        if (wither.getInvulnerableTicks() > 0) return;
+        float max = wither.getMaxHealth();
+        if (!(max > 0.0F) || !Float.isFinite(max)) return;
+        float hidden = WitherTitleHelper.getHiddenHp(wither);
+        if (!Float.isFinite(hidden)) return;
+        bossEvent.setProgress(net.minecraft.util.Mth.clamp(hidden / max, 0.0F, 1.0F));
     }
 
     /**

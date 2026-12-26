@@ -1,7 +1,7 @@
 {
   "gui_light": "front",
   "textures": {
-    "layer0": "malice_enhanced:item/soul_sword"
+    "layer0": "malice_enhanced:item/soul_sword_hand"
   },
   "elements": [
     {

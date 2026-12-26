@@ -35,14 +35,17 @@ public final class SoulSwordTooltipHandler {
         }
 
         List<Component> tooltip = event.getToolTip();
-        for (int i = 0; i < tooltip.size(); i++) {
-            String s = tooltip.get(i).getString();
-            if (s.length() > 25 && (s.contains("攻击伤害") || s.contains("Attack Damage"))) {
-                tooltip.set(i, Component.translatable("attribute.modifier.equals.0",
-                                rainbow("e*10^24"),
-                                Component.translatable("attribute.name.generic.attack_damage"))
-                        .withStyle(ChatFormatting.DARK_GREEN));
-                break;
+        // 倪都斯之剑的面板是真的 12 点，不要套用「e*10^24」这个展示用夸张数值
+        if (!(stack.getItem() instanceof weapon.SoulSwordNidusItem)) {
+            for (int i = 0; i < tooltip.size(); i++) {
+                String s = tooltip.get(i).getString();
+                if (s.length() > 25 && (s.contains("攻击伤害") || s.contains("Attack Damage"))) {
+                    tooltip.set(i, Component.translatable("attribute.modifier.equals.0",
+                                    rainbow("e*10^24"),
+                                    Component.translatable("attribute.name.generic.attack_damage"))
+                            .withStyle(ChatFormatting.DARK_GREEN));
+                    break;
+                }
             }
         }
 
